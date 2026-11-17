@@ -109,3 +109,5 @@ child and case routes are feature gated by default.
 The report write route is `/api/internal/children/found` and requires the
 shared `X-Internal-Key` configured as `SHELTER_BACKEND_API_KEY`.
 The default development value is rejected by the report endpoint.
+The gateway readiness endpoint tests database and agent reachability, while
+the health endpoint only indicates the gateway process is running.

@@ -46,3 +46,5 @@ yet been verified by the automated suite.
 The agent submits to `POST /api/internal/children/found` with the shared
 `X-Internal-Key`. Public child and case routes remain disabled by default.
 The documented default service key is refused for report writes.
+`/ready` checks nondefault credentials, database connectivity and the agent
+health endpoint with bounded timeouts; `/health` is liveness only.

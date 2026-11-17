@@ -99,7 +99,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/ready", tags=["Health"])
     async def readiness_check() -> JSONResponse:
-        """Report whether the gateway has non-demo credentials/configuration."""
+        """Check the required credentials, database and agent service."""
         missing: list[str] = []
         if settings.secret_key == "changeme-jwt-secret":
             missing.append("SECRET_KEY")
@@ -107,8 +107,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             missing.append("SHELTER_BACKEND_API_KEY")
         if not settings.agent_service_url:
             missing.append("AGENT_SERVICE_URL")
+        if not settings.database_url:
+            missing.append("DATABASE_URL")
         if missing:
             return JSONResponse(status_code=503, content={"status": "not_ready", "missing": missing})
+        try:
+            import asyncpg
+            import httpx
+
+            connection = await asyncpg.connect(settings.database_url, timeout=3)
+            try:
+                await connection.fetchval("SELECT 1", timeout=3)
+            finally:
+                await connection.close()
+            async with httpx.AsyncClient(timeout=3) as client:
+                response = await client.get(f"{settings.agent_service_url.rstrip('/')}/health")
+                response.raise_for_status()
+        except Exception:
+            return JSONResponse(status_code=503, content={"status": "not_ready", "dependency": "database_or_agent"})
         return JSONResponse(status_code=200, content={"status": "ready"})
 
     @app.exception_handler(RequestValidationError)
