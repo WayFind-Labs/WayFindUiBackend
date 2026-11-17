@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     jwt_session_expiry_hours: int = 24
     database_url: str = ""
+    enable_deferred_features: bool = False
 
     model_config = SettingsConfigDict(
         env_file=".env",

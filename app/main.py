@@ -80,10 +80,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_router.include_router(sessions_router)
     api_router.include_router(messages_router)
     api_router.include_router(events_router)
-    api_router.include_router(images_router)
-    api_router.include_router(children_router)
-    api_router.include_router(cases_router)
-    api_router.include_router(guardians_router)
+    # Candidate search, guardian registration and media upload are deferred
+    # until durable storage, privacy and authorization controls are deployed.
+    if settings.enable_deferred_features:
+        api_router.include_router(images_router)
+        api_router.include_router(children_router)
+        api_router.include_router(guardians_router)
+    if settings.enable_deferred_features:
+        api_router.include_router(cases_router)
     app.include_router(api_router)
 
     @app.get("/health", tags=["Health"])
