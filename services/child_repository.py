@@ -32,7 +32,9 @@ logger = logging.getLogger(__name__)
 class ChildRepository:
     """Manages search matching, found child intake cases, and status queries."""
 
-    def __init__(self) -> None:
+    def __init__(self, database_url: str = "") -> None:
+        self._database_url = database_url
+        self._pool = None
         # In-memory case storage seeded with verified demonstration records
         self._cases: dict[str, dict[str, Any]] = {
             "WF-CASE-2026-00412": {
@@ -68,6 +70,24 @@ class ChildRepository:
                 "thumbnail_available": True,
             },
         }
+
+    async def _db(self):
+        if not self._database_url:
+            return None
+        if self._pool is None:
+            import asyncpg
+            self._pool = await asyncpg.create_pool(self._database_url, min_size=1, max_size=5)
+            async with self._pool.acquire() as conn:
+                await conn.execute("""CREATE TABLE IF NOT EXISTS found_child_reports (
+                    case_reference text PRIMARY KEY, submission_id text UNIQUE,
+                    payload jsonb NOT NULL, submitted_at timestamptz NOT NULL,
+                    status text NOT NULL DEFAULT 'recorded'
+                )""")
+        return self._pool
+
+    async def close(self) -> None:
+        if self._pool is not None:
+            await self._pool.close()
 
     async def search_candidates(
         self,
@@ -209,6 +229,12 @@ class ChildRepository:
         report: FoundChildReport,
     ) -> FoundChildSubmissionResult:
         """Register a new found child report and return case reference + safety instructions."""
+        pool = await self._db()
+        if report.submission_id and pool:
+            async with pool.acquire() as conn:
+                existing = await conn.fetchrow("SELECT case_reference, submitted_at FROM found_child_reports WHERE submission_id=$1", report.submission_id)
+                if existing:
+                    return FoundChildSubmissionResult(case_reference=existing["case_reference"], submitted_at=existing["submitted_at"].isoformat(), guidance="Keep the reference for follow-up with the authority you contact.", next_steps=[], message="This report was already recorded.")
         case_ref = f"WF-FOUND-{uuid.uuid4().hex[:8].upper()}"
         now_iso = datetime.now(UTC).isoformat()
 
@@ -230,6 +256,10 @@ class ChildRepository:
             "notes": report.description,
             "thumbnail_available": bool(report.media_reference),
         }
+        if pool:
+            import json
+            async with pool.acquire() as conn:
+                await conn.execute("INSERT INTO found_child_reports(case_reference, submission_id, payload, submitted_at) VALUES($1,$2,$3::jsonb,$4)", case_ref, report.submission_id, json.dumps(report.model_dump(mode="json")), now_iso)
 
         logger.info("Found child report registered: case_reference=%s", case_ref)
 

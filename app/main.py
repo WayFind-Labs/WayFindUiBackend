@@ -38,7 +38,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     )
     app.state.event_broker = EventBroker()
     app.state.image_service = ImageService(settings)
-    app.state.child_repository = ChildRepository()
+    app.state.child_repository = ChildRepository(settings.database_url)
     app.state.guardian_repository = GuardianRepository()
     try:
         yield
@@ -47,13 +47,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.agent_client.close()
         await app.state.rate_limiter.close()
         await app.state.session_store.close()
+        await app.state.child_repository.close()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title="WayFind UI Backend", lifespan=lifespan)
     app.state.settings = settings
-    app.state.child_repository = ChildRepository()
+    app.state.child_repository = ChildRepository(settings.database_url)
     app.state.guardian_repository = GuardianRepository()
     app.state.session_store = SessionStore(settings.redis_url)
     app.state.rate_limiter = RateLimiter(
