@@ -76,7 +76,9 @@ class ChildRepository:
             return None
         if self._pool is None:
             import asyncpg
-            self._pool = await asyncpg.create_pool(self._database_url, min_size=1, max_size=5)
+            self._pool = await asyncpg.create_pool(
+                self._database_url, min_size=1, max_size=5, timeout=5, command_timeout=10
+            )
             async with self._pool.acquire() as conn:
                 await conn.execute("""CREATE TABLE IF NOT EXISTS found_child_reports (
                     case_reference text PRIMARY KEY, submission_id text UNIQUE,
@@ -230,7 +232,9 @@ class ChildRepository:
     ) -> FoundChildSubmissionResult:
         """Register a new found child report and return case reference + safety instructions."""
         pool = await self._db()
-        if report.submission_id and pool:
+        if pool is None:
+            raise RuntimeError("DATABASE_URL is required to record found-child reports")
+        if report.submission_id:
             async with pool.acquire() as conn:
                 existing = await conn.fetchrow("SELECT case_reference, submitted_at FROM found_child_reports WHERE submission_id=$1", report.submission_id)
                 if existing:
@@ -238,28 +242,17 @@ class ChildRepository:
         case_ref = f"WF-FOUND-{uuid.uuid4().hex[:8].upper()}"
         now_iso = datetime.now(UTC).isoformat()
 
-        clothing_str = report.clothing if isinstance(report.clothing, str) else (
-            ", ".join(report.clothing) if report.clothing else None
-        )
-
-        self._cases[case_ref] = {
-            "case_id": case_ref,
-            "age": report.approx_age.exact or report.approx_age.min,
-            "gender": report.gender,
-            "clothing": clothing_str,
-            "hair_color": report.hair_color,
-            "eye_color": report.eye_color,
-            "intake_location": report.found_location or "Field Intake Location",
-            "intake_date": now_iso,
-            "status": "UNDER_REVIEW",
-            "finder_contact_masked": _mask_phone(report.reporter_contact) if report.reporter_contact else None,
-            "notes": report.description,
-            "thumbnail_available": bool(report.media_reference),
-        }
-        if pool:
-            import json
-            async with pool.acquire() as conn:
-                await conn.execute("INSERT INTO found_child_reports(case_reference, submission_id, payload, submitted_at) VALUES($1,$2,$3::jsonb,$4)", case_ref, report.submission_id, json.dumps(report.model_dump(mode="json")), now_iso)
+        import json
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """INSERT INTO found_child_reports(case_reference, submission_id, payload, submitted_at)
+                   VALUES($1,$2,$3::jsonb,$4)
+                   ON CONFLICT (submission_id) DO UPDATE SET submission_id=EXCLUDED.submission_id
+                   RETURNING case_reference, submitted_at""",
+                case_ref, report.submission_id, json.dumps(report.model_dump(mode="json")), datetime.now(UTC),
+            )
+        case_ref = row["case_reference"]
+        now_iso = row["submitted_at"].isoformat()
 
         logger.info("Found child report registered: case_reference=%s", case_ref)
 

@@ -34,3 +34,11 @@ used.
 Architecture boundaries and API contracts are documented in
 `skills/context.md`. The phased delivery checklist is in
 `skills/implementation_plan.md`.
+# Found-child storage
+
+Found-child intake uses `DATABASE_URL` and returns a reference only after the
+PostgreSQL insert succeeds. The `FoundChildIntakeV1` request rejects unknown
+fields. The public child routes remain disabled by default; the internal
+submission path must be configured and verified before live intake. Database
+connect and command timeouts are bounded. A configured Neon connection has not
+yet been verified by the automated suite.

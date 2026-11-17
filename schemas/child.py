@@ -6,7 +6,7 @@ guardian registrations, and candidate results in ShelterAppUiBackend.
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -70,19 +70,26 @@ class CandidateSearchResult(BaseModel):
 
 
 class FoundChildReport(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="forbid")
 
-    estimated_age: int | None = Field(default=None, ge=0, le=18)
+    schema_version: Literal["FoundChildIntakeV1"] = "FoundChildIntakeV1"
+    jurisdiction: str | None = None
+    submission_id: str | None = None
+    received_at: str | None = None
+    approx_age: AgeRange = Field(default_factory=AgeRange)
     gender: str | None = None
+    height: dict[str, float | None] | None = None
     hair_color: str | None = None
-    eye_color: str | None = None
-    clothing: str | list[str] | None = None
-    found_location: str | None = None
-    current_custody: str | None = None
-    identifying_features: list[str] | None = None
-    finder_contact: str | None = None
-    media_id: str | None = None
-    notes: str | None = None
+    clothing: list[str] = Field(default_factory=list)
+    identifying_features: list[str] = Field(default_factory=list)
+    found_location: str = Field(min_length=1)
+    found_at: str | None = None
+    current_circumstances: str | None = None
+    authorities_contacted: bool | None = None
+    reporter_name: str | None = None
+    reporter_contact: str | None = None
+    description: str | None = None
+    media_reference: str | None = None
 
 
 class FoundChildSubmissionResult(BaseModel):

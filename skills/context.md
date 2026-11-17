@@ -99,3 +99,10 @@
 2. **Context Synchronization:**
    - When introducing changes to backend architecture, database schemas, temporal matching logic, communication bridges, or API endpoints, immediately update [`skills/context.md`](file:///e:/React/Shelter/ShelterAppUiBackend/skills/context.md) and [`README.md`](file:///e:/React/Shelter/ShelterAppUiBackend/README.md) to keep documentation in sync.
 
+# Found-child persistence contract
+
+The gateway report repository requires `DATABASE_URL` for submissions. It
+accepts `FoundChildIntakeV1` with canonical age, location, circumstances and
+reporter fields; unknown request fields are rejected. PostgreSQL is the
+source of recorded references and idempotency by `submission_id`. The public
+child and case routes are feature gated by default.
