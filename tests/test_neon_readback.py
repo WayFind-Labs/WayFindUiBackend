@@ -1,0 +1,46 @@
+"""Opt-in live storage check using only synthetic data."""
+
+from uuid import uuid4
+import json
+
+import pytest
+
+from app.config import get_settings
+from schemas.child import FoundChildReport
+from services.child_repository import ChildRepository
+
+
+@pytest.mark.asyncio
+async def test_live_report_readback_and_idempotency():
+    settings = get_settings()
+    if not settings.database_url:
+        pytest.skip("DATABASE_URL is not configured")
+
+    repo = ChildRepository(settings.database_url)
+    second_repo = ChildRepository(settings.database_url)
+    submission_id = f"synthetic-test-{uuid4()}"
+    try:
+        report = FoundChildReport(
+            found_location="Synthetic test location",
+            approx_age={"min": 5, "max": 7},
+            submission_id=submission_id,
+            description="Automated synthetic storage check; no real child",
+        )
+        first = await repo.submit_found_child(report)
+        duplicate = await second_repo.submit_found_child(report)
+        status = await second_repo.get_case_status(first.case_reference)
+        assert duplicate.case_reference == first.case_reference
+        assert status.status == "recorded"
+        async with second_repo._pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT payload FROM found_child_reports WHERE case_reference=$1", first.case_reference
+            )
+            assert json.loads(row["payload"])["approx_age"]["min"] == 5
+    finally:
+        if second_repo._pool is not None:
+            async with second_repo._pool.acquire() as conn:
+                await conn.execute(
+                    "DELETE FROM found_child_reports WHERE submission_id=$1", submission_id
+                )
+        await repo.close()
+        await second_repo.close()
