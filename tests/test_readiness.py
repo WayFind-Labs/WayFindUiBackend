@@ -11,6 +11,7 @@ async def test_readiness_rejects_missing_storage_and_default_secrets():
         secret_key="changeme-jwt-secret",
         shelter_backend_api_key="changeme-dev-secret",
         database_url="",
+        redis_url="memory://demo",
     ))
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         health = await client.get("/health")
@@ -18,3 +19,4 @@ async def test_readiness_rejects_missing_storage_and_default_secrets():
     assert health.status_code == 200
     assert ready.status_code == 503
     assert "DATABASE_URL" in ready.json()["missing"]
+    assert "REDIS_URL" in ready.json()["missing"]

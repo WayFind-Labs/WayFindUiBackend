@@ -111,11 +111,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             missing.append("AGENT_SERVICE_URL")
         if not settings.database_url:
             missing.append("DATABASE_URL")
+        if not settings.redis_url or settings.redis_url.startswith("memory"):
+            missing.append("REDIS_URL")
         if missing:
             return JSONResponse(status_code=503, content={"status": "not_ready", "missing": missing})
         try:
             import asyncpg
             import httpx
+            from redis.asyncio import Redis
 
             connection = await asyncpg.connect(settings.database_url, timeout=3)
             try:
@@ -129,8 +132,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             async with httpx.AsyncClient(timeout=3) as client:
                 response = await client.get(f"{settings.agent_service_url.rstrip('/')}/health")
                 response.raise_for_status()
+            redis = Redis.from_url(settings.redis_url, socket_connect_timeout=3, socket_timeout=3)
+            try:
+                await redis.ping()
+            finally:
+                await redis.aclose()
         except Exception:
-            return JSONResponse(status_code=503, content={"status": "not_ready", "dependency": "database_or_agent"})
+            return JSONResponse(status_code=503, content={"status": "not_ready", "dependency": "database_agent_or_redis"})
         return JSONResponse(status_code=200, content={"status": "ready"})
 
     @app.exception_handler(RequestValidationError)

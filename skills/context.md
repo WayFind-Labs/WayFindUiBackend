@@ -111,6 +111,7 @@ shared `X-Internal-Key` configured as `SHELTER_BACKEND_API_KEY`.
 The default development value is rejected by the report endpoint.
 The gateway readiness endpoint tests database and agent reachability, while
 the health endpoint only indicates the gateway process is running.
+Readiness also pings Redis and rejects memory mode for live intake.
 Schema setup is explicit via `python -m db.migrate`; report requests do not
 create database tables. Readiness requires the migrated table.
 The sole MVP admin can list reports with `ADMIN_API_KEY` and close a case after
