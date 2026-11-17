@@ -58,3 +58,5 @@ requires `X-Admin-Key` and returns stored reports. To close a case after
 relocation or reunification, send `DELETE /api/admin/reports/{reference}` with
 the same header and JSON `{"outcome":"relocated"}` or `{"outcome":"reunited"}`.
 The child report is deleted and a non-identifying closure record remains.
+The `submission_complete` event schema accepts the committed `submitted_at`
+timestamp from the agent for the public receipt.
