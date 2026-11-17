@@ -108,3 +108,4 @@ source of recorded references and idempotency by `submission_id`. The public
 child and case routes are feature gated by default.
 The report write route is `/api/internal/children/found` and requires the
 shared `X-Internal-Key` configured as `SHELTER_BACKEND_API_KEY`.
+The default development value is rejected by the report endpoint.

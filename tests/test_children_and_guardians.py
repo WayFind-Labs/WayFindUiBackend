@@ -83,3 +83,9 @@ async def test_internal_report_requires_service_identity(app):
             json={"found_location": "Market", "schema_version": "FoundChildIntakeV1"},
         )
         assert response.status_code == 403
+        default_key_response = await client.post(
+            "/api/internal/children/found",
+            headers={"X-Internal-Key": "changeme-dev-secret"},
+            json={"found_location": "Market"},
+        )
+        assert default_key_response.status_code == 403
