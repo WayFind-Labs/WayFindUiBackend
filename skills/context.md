@@ -113,3 +113,6 @@ The gateway readiness endpoint tests database and agent reachability, while
 the health endpoint only indicates the gateway process is running.
 Schema setup is explicit via `python -m db.migrate`; report requests do not
 create database tables. Readiness requires the migrated table.
+The sole MVP admin can list reports with `ADMIN_API_KEY` and close a case after
+relocation/reunification; closure deletes the child report in a transaction and
+keeps only reference, outcome and time in `found_report_closures`.

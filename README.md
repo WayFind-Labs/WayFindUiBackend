@@ -53,3 +53,8 @@ idempotent and creates the found-report table and submitted-at index. Readiness
 returns 503 until the table exists. For MVP operations, the project owner is
 the sole reviewer; reports remain until the child is relocated or reunited.
 The proposed one-month recent-case search store is deferred with matching.
+Set a private `ADMIN_API_KEY` for the sole MVP reviewer. `GET /api/admin/reports`
+requires `X-Admin-Key` and returns stored reports. To close a case after
+relocation or reunification, send `DELETE /api/admin/reports/{reference}` with
+the same header and JSON `{"outcome":"relocated"}` or `{"outcome":"reunited"}`.
+The child report is deleted and a non-identifying closure record remains.

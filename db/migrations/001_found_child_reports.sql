@@ -9,3 +9,9 @@ CREATE TABLE IF NOT EXISTS found_child_reports (
 
 CREATE INDEX IF NOT EXISTS idx_found_child_reports_submitted_at
     ON found_child_reports (submitted_at DESC);
+
+CREATE TABLE IF NOT EXISTS found_report_closures (
+    case_reference TEXT PRIMARY KEY,
+    outcome TEXT NOT NULL CHECK (outcome IN ('relocated', 'reunited')),
+    closed_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

@@ -11,6 +11,7 @@ from app.rate_limit import RateLimiter
 from app.routes.cases import router as cases_router
 from app.routes.children import router as children_router
 from app.routes.children import found_router
+from app.routes.admin_reports import router as admin_reports_router
 from app.routes.events import router as events_router
 from app.routes.guardians import router as guardians_router
 from app.routes.images import router as images_router
@@ -82,6 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_router.include_router(sessions_router)
     api_router.include_router(messages_router)
     api_router.include_router(found_router)
+    api_router.include_router(admin_reports_router)
     api_router.include_router(events_router)
     # Candidate search, guardian registration and media upload are deferred
     # until durable storage, privacy and authorization controls are deployed.

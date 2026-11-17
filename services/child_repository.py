@@ -85,6 +85,40 @@ class ChildRepository:
         if self._pool is not None:
             await self._pool.close()
 
+    async def list_found_reports(self, limit: int = 50) -> list[dict[str, Any]]:
+        pool = await self._db()
+        if pool is None:
+            raise RuntimeError("DATABASE_URL is required")
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT case_reference, payload, submitted_at, status FROM found_child_reports ORDER BY submitted_at DESC LIMIT $1",
+                min(max(limit, 1), 100),
+            )
+        import json
+        return [
+            {"case_reference": row["case_reference"], "report": json.loads(row["payload"]),
+             "submitted_at": row["submitted_at"].isoformat(), "status": row["status"]}
+            for row in rows
+        ]
+
+    async def close_found_report(self, case_reference: str, outcome: str) -> bool:
+        """Remove child details after admin confirms relocation or reunification."""
+        pool = await self._db()
+        if pool is None:
+            raise RuntimeError("DATABASE_URL is required")
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                deleted = await conn.fetchrow(
+                    "DELETE FROM found_child_reports WHERE case_reference=$1 RETURNING case_reference",
+                    case_reference.strip().upper(),
+                )
+                if deleted:
+                    await conn.execute(
+                        "INSERT INTO found_report_closures(case_reference, outcome) VALUES($1,$2)",
+                        deleted["case_reference"], outcome,
+                    )
+        return deleted is not None
+
     async def search_candidates(
         self,
         criteria: ChildSearchCriteria,

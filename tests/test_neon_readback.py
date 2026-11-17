@@ -19,6 +19,7 @@ async def test_live_report_readback_and_idempotency():
     repo = ChildRepository(settings.database_url)
     second_repo = ChildRepository(settings.database_url)
     submission_id = f"synthetic-test-{uuid4()}"
+    first = None
     try:
         report = FoundChildReport(
             found_location="Synthetic test location",
@@ -36,11 +37,17 @@ async def test_live_report_readback_and_idempotency():
                 "SELECT payload FROM found_child_reports WHERE case_reference=$1", first.case_reference
             )
             assert json.loads(row["payload"])["approx_age"]["min"] == 5
+        assert await second_repo.close_found_report(first.case_reference, "reunited")
+        assert (await repo.get_case_status(first.case_reference)).status == "not_found"
     finally:
         if second_repo._pool is not None:
             async with second_repo._pool.acquire() as conn:
                 await conn.execute(
                     "DELETE FROM found_child_reports WHERE submission_id=$1", submission_id
                 )
+                if first is not None:
+                    await conn.execute(
+                        "DELETE FROM found_report_closures WHERE case_reference=$1", first.case_reference
+                    )
         await repo.close()
         await second_repo.close()
