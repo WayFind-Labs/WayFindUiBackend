@@ -42,3 +42,6 @@ fields. The public child routes remain disabled by default; the internal
 submission path must be configured and verified before live intake. Database
 connect and command timeouts are bounded. A configured Neon connection has not
 yet been verified by the automated suite.
+
+The agent submits to `POST /api/internal/children/found` with the shared
+`X-Internal-Key`. Public child and case routes remain disabled by default.
