@@ -48,3 +48,8 @@ The agent submits to `POST /api/internal/children/found` with the shared
 The documented default service key is refused for report writes.
 `/ready` checks nondefault credentials, database connectivity and the agent
 health endpoint with bounded timeouts; `/health` is liveness only.
+Apply `python -m db.migrate` before starting the gateway. The migration is
+idempotent and creates the found-report table and submitted-at index. Readiness
+returns 503 until the table exists. For MVP operations, the project owner is
+the sole reviewer; reports remain until the child is relocated or reunited.
+The proposed one-month recent-case search store is deferred with matching.

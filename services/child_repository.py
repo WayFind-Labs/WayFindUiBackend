@@ -79,12 +79,6 @@ class ChildRepository:
             self._pool = await asyncpg.create_pool(
                 self._database_url, min_size=1, max_size=5, timeout=5, command_timeout=10
             )
-            async with self._pool.acquire() as conn:
-                await conn.execute("""CREATE TABLE IF NOT EXISTS found_child_reports (
-                    case_reference text PRIMARY KEY, submission_id text UNIQUE,
-                    payload jsonb NOT NULL, submitted_at timestamptz NOT NULL,
-                    status text NOT NULL DEFAULT 'recorded'
-                )""")
         return self._pool
 
     async def close(self) -> None:

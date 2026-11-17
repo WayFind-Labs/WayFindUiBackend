@@ -117,7 +117,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             connection = await asyncpg.connect(settings.database_url, timeout=3)
             try:
-                await connection.fetchval("SELECT 1", timeout=3)
+                table_name = await connection.fetchval(
+                    "SELECT to_regclass('public.found_child_reports')", timeout=3
+                )
+                if table_name is None:
+                    raise RuntimeError("found_child_reports migration is missing")
             finally:
                 await connection.close()
             async with httpx.AsyncClient(timeout=3) as client:
