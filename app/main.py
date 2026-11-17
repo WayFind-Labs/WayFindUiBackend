@@ -94,6 +94,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def health_check() -> dict:
         return {"status": "ok", "service": "wayfind-ui-backend"}
 
+    @app.get("/ready", tags=["Health"])
+    async def readiness_check() -> JSONResponse:
+        """Report whether the gateway has non-demo credentials/configuration."""
+        missing: list[str] = []
+        if settings.secret_key == "changeme-jwt-secret":
+            missing.append("SECRET_KEY")
+        if settings.shelter_backend_api_key == "changeme-dev-secret":
+            missing.append("SHELTER_BACKEND_API_KEY")
+        if not settings.agent_service_url:
+            missing.append("AGENT_SERVICE_URL")
+        if missing:
+            return JSONResponse(status_code=503, content={"status": "not_ready", "missing": missing})
+        return JSONResponse(status_code=200, content={"status": "ready"})
+
     @app.exception_handler(RequestValidationError)
     async def validation_exception_handler(
         _request: Request, _exc: RequestValidationError
