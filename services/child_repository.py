@@ -268,7 +268,9 @@ class ChildRepository:
                 if existing:
                     return FoundChildSubmissionResult(case_reference=existing["case_reference"], submitted_at=existing["submitted_at"].isoformat(), guidance="Keep the reference for follow-up with the authority you contact.", next_steps=[], message="This report was already recorded.")
         case_ref = f"WF-FOUND-{uuid.uuid4().hex[:8].upper()}"
-        now_iso = datetime.now(UTC).isoformat()
+        received_at = datetime.now(UTC)
+        now_iso = received_at.isoformat()
+        stored_report = report.model_copy(update={"received_at": now_iso})
 
         import json
         async with pool.acquire() as conn:
@@ -277,7 +279,7 @@ class ChildRepository:
                    VALUES($1,$2,$3::jsonb,$4)
                    ON CONFLICT (submission_id) DO UPDATE SET submission_id=EXCLUDED.submission_id
                    RETURNING case_reference, submitted_at""",
-                case_ref, report.submission_id, json.dumps(report.model_dump(mode="json")), datetime.now(UTC),
+                case_ref, report.submission_id, json.dumps(stored_report.model_dump(mode="json")), received_at,
             )
         case_ref = row["case_reference"]
         now_iso = row["submitted_at"].isoformat()

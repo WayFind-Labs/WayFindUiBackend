@@ -69,6 +69,11 @@ class CandidateSearchResult(BaseModel):
     truncated: bool = False
 
 
+class FoundHeightRange(BaseModel):
+    min_cm: float | None = Field(default=None, ge=0.0, le=300.0)
+    max_cm: float | None = Field(default=None, ge=0.0, le=300.0)
+
+
 class FoundChildReport(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -78,7 +83,7 @@ class FoundChildReport(BaseModel):
     received_at: str | None = None
     approx_age: AgeRange = Field(default_factory=AgeRange)
     gender: str | None = None
-    height: dict[str, float | None] | None = None
+    height: FoundHeightRange | None = None
     hair_color: str | None = None
     clothing: list[str] = Field(default_factory=list)
     identifying_features: list[str] = Field(default_factory=list)

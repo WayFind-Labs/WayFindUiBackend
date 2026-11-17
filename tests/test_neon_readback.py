@@ -24,6 +24,17 @@ async def test_live_report_readback_and_idempotency():
         report = FoundChildReport(
             found_location="Synthetic test location",
             approx_age={"min": 5, "max": 7},
+            height={"min_cm": 95, "max_cm": 110},
+            gender="female",
+            hair_color="black",
+            clothing=["red shirt"],
+            identifying_features=["glasses"],
+            found_at="2026-11-17T10:00:00Z",
+            current_circumstances="safe with finder",
+            authorities_contacted=False,
+            reporter_name="Synthetic Finder",
+            reporter_contact="synthetic@example.invalid",
+            jurisdiction="Example region",
             submission_id=submission_id,
             description="Automated synthetic storage check; no real child",
         )
@@ -36,7 +47,9 @@ async def test_live_report_readback_and_idempotency():
             row = await conn.fetchrow(
                 "SELECT payload FROM found_child_reports WHERE case_reference=$1", first.case_reference
             )
-            assert json.loads(row["payload"])["approx_age"]["min"] == 5
+            stored = json.loads(row["payload"])
+            assert stored["received_at"] == first.submitted_at
+            assert {**stored, "received_at": None} == report.model_dump(mode="json")
         assert await second_repo.close_found_report(first.case_reference, "reunited")
         assert (await repo.get_case_status(first.case_reference)).status == "not_found"
     finally:

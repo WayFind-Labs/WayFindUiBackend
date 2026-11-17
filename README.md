@@ -60,3 +60,5 @@ the same header and JSON `{"outcome":"relocated"}` or `{"outcome":"reunited"}`.
 The child report is deleted and a non-identifying closure record remains.
 The `submission_complete` event schema accepts the committed `submitted_at`
 timestamp from the agent for the public receipt.
+The live synthetic contract test round-trips a fully populated agent payload
+through the gateway schema and Neon storage, including server `received_at`.

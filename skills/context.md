@@ -117,3 +117,5 @@ The sole MVP admin can list reports with `ADMIN_API_KEY` and close a case after
 relocation/reunification; closure deletes the child report in a transaction and
 keeps only reference, outcome and time in `found_report_closures`.
 The gateway event schema passes through the committed report timestamp.
+Agent and gateway `FoundChildIntakeV1` age/height bounds agree; the server
+sets `received_at` on insert and preserves the remaining accepted fields.
