@@ -31,7 +31,7 @@ class SessionStore:
     async def turn_lock(self, session_id: str):
         """Serialize turns across workers with Redis, or locally in demo mode."""
         if self._redis is not None:
-            lock = self._redis.lock(f"wayfind:turn:{session_id}", timeout=60, blocking=False)
+            lock = self._redis.lock(f"wayfind:turn:{session_id}", timeout=90, blocking=False)
             acquired = await lock.acquire(blocking=False)
             try:
                 yield acquired
