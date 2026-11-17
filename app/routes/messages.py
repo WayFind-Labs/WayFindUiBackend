@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from redis.exceptions import RedisError
 
 from app.auth import verify_session_token
 from schemas.message import AgentEvent, MessageRequest
@@ -52,11 +53,18 @@ async def send_message(
                 "media_id": body.media_id,
             }
 
-        events = await agent_client.send_event(session_id, event_payload)
+        async with request.app.state.session_store.turn_lock(session_id) as acquired:
+            if not acquired:
+                raise HTTPException(status_code=409, detail="Another message is being processed for this session.")
+            events = await agent_client.send_event(session_id, event_payload)
     except AgentClientError as exc:
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="The agent service is temporarily unavailable.",
+        ) from exc
+    except RedisError as exc:
+        raise HTTPException(
+            status_code=503, detail="The session service is temporarily unavailable."
         ) from exc
 
     for event in events:

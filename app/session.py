@@ -1,4 +1,6 @@
 import logging
+import asyncio
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -12,6 +14,7 @@ class SessionStore:
         self._ttl_seconds = ttl_seconds
         self._memory_store: dict[str, dict[str, str]] = {}
         self._redis = None
+        self._turn_locks: dict[str, asyncio.Lock] = {}
 
         if redis_url and not redis_url.startswith("memory"):
             try:
@@ -23,6 +26,28 @@ class SessionStore:
 
     def _key(self, session_id: str) -> str:
         return f"{self._key_prefix}{session_id}"
+
+    @asynccontextmanager
+    async def turn_lock(self, session_id: str):
+        """Serialize turns across workers with Redis, or locally in demo mode."""
+        if self._redis is not None:
+            lock = self._redis.lock(f"wayfind:turn:{session_id}", timeout=60, blocking=False)
+            acquired = await lock.acquire(blocking=False)
+            try:
+                yield acquired
+            finally:
+                if acquired:
+                    await lock.release()
+            return
+        lock = self._turn_locks.setdefault(session_id, asyncio.Lock())
+        if lock.locked():
+            yield False
+            return
+        await lock.acquire()
+        try:
+            yield True
+        finally:
+            lock.release()
 
     async def create(self) -> str:
         session_id = str(uuid4())

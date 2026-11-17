@@ -1,4 +1,5 @@
 from types import SimpleNamespace
+from contextlib import asynccontextmanager
 
 import pytest
 from fastapi import HTTPException
@@ -27,6 +28,10 @@ class FakeStore:
 
     async def touch(self, session_id: str) -> None:
         self.touched.append(session_id)
+
+    @asynccontextmanager
+    async def turn_lock(self, _session_id: str):
+        yield True
 
 
 class FakeBroker:
@@ -80,3 +85,19 @@ async def test_message_rejects_different_session() -> None:
         )
 
     assert error.value.status_code == 403
+
+
+@pytest.mark.asyncio
+async def test_message_rejects_concurrent_turn() -> None:
+    class BusyStore(FakeStore):
+        @asynccontextmanager
+        async def turn_lock(self, _session_id: str):
+            yield False
+
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(
+        rate_limiter=FakeLimiter(), session_store=BusyStore(), event_broker=FakeBroker(),
+    )))
+    with pytest.raises(HTTPException) as error:
+        await send_message("session-123", MessageRequest(content="Hello"), request,
+                           current_session="session-123", agent_client=FakeAgentClient())
+    assert error.value.status_code == 409

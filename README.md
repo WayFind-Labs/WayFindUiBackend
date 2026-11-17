@@ -49,6 +49,8 @@ The documented default service key is refused for report writes.
 `/ready` checks nondefault credentials, database connectivity and the agent
 health endpoint with bounded timeouts; `/health` is liveness only.
 Readiness also requires shared Redis reachability; memory mode is demo only.
+The message route holds a per-session turn lock while calling the agent.
+Concurrent turns receive HTTP 409; a Redis outage returns HTTP 503.
 Apply `python -m db.migrate` before starting the gateway. The migration is
 idempotent and creates the found-report table and submitted-at index. Readiness
 returns 503 until the table exists. For MVP operations, the project owner is
