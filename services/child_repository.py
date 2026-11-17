@@ -283,6 +283,20 @@ class ChildRepository:
         clean_ref = (case_reference or "").strip().upper()
         now_iso = datetime.now(UTC).isoformat()
 
+        pool = await self._db()
+        if pool:
+            async with pool.acquire() as conn:
+                row = await conn.fetchrow("SELECT case_reference, submitted_at, status FROM found_child_reports WHERE case_reference=$1", clean_ref)
+            if row:
+                return CaseStatusResult(
+                    case_reference=clean_ref,
+                    status=row["status"],
+                    submitted_at=row["submitted_at"].isoformat(),
+                    last_updated_at=row["submitted_at"].isoformat(),
+                    public_message="Your case is recorded with the status shown above. Contact the relevant authority directly for updates; Wayfind has not sent an alert.",
+                    next_steps=["Keep the reference for follow-up with the authority you contacted"],
+                )
+
         case = self._cases.get(clean_ref)
         if case:
             status = case.get("status", "UNDER_REVIEW")
