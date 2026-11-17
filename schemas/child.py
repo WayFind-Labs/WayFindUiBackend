@@ -96,8 +96,8 @@ class FoundChildSubmissionResult(BaseModel):
 class CaseStatusResult(BaseModel):
     case_reference: str
     status: str
-    submitted_at: str
-    last_updated_at: str
+    submitted_at: str | None = None
+    last_updated_at: str | None = None
     public_message: str
     next_steps: list[str] = Field(default_factory=list)
 

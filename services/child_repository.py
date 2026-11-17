@@ -218,7 +218,7 @@ class ChildRepository:
 
         self._cases[case_ref] = {
             "case_id": case_ref,
-            "age": report.estimated_age,
+            "age": report.approx_age.exact or report.approx_age.min,
             "gender": report.gender,
             "clothing": clothing_str,
             "hair_color": report.hair_color,
@@ -226,9 +226,9 @@ class ChildRepository:
             "intake_location": report.found_location or "Field Intake Location",
             "intake_date": now_iso,
             "status": "UNDER_REVIEW",
-            "finder_contact_masked": _mask_phone(report.finder_contact) if report.finder_contact else None,
-            "notes": report.notes,
-            "thumbnail_available": bool(report.media_id),
+            "finder_contact_masked": _mask_phone(report.reporter_contact) if report.reporter_contact else None,
+            "notes": report.description,
+            "thumbnail_available": bool(report.media_reference),
         }
 
         logger.info("Found child report registered: case_reference=%s", case_ref)
@@ -238,12 +238,12 @@ class ChildRepository:
             submitted_at=now_iso,
             guidance=(
                 "Stay with the child in a well-lit, safe public location. Do not leave the child alone. "
-                "Local child protection authorities and nearby shelters have been alerted."
+                "Contact local police or child-protection authorities directly; this service does not place calls."
             ),
             next_steps=[
                 "Keep the child safe and calm in your direct view",
-                "Contact nearest child helpline (1098) or emergency police",
-                "A shelter coordinator will reach out to your contact number shortly",
+                "Contact the appropriate local child-protection service or emergency police",
+                "Keep the reference for follow-up with the authority you contact",
             ],
             message=f"Found child report successfully recorded under reference {case_ref}.",
         )
@@ -261,9 +261,8 @@ class ChildRepository:
                 status=status.lower(),
                 submitted_at=case.get("intake_date", now_iso),
                 last_updated_at=now_iso,
-                public_message=(
-                    "Your case is actively undergoing verification by authorized shelter staff. "
-                    "You will receive an alert as soon as verification completes."
+            public_message=(
+                    "Your case is recorded with the status shown above. Contact the relevant authority directly for updates; Wayfind has not sent an alert."
                 ),
                 next_steps=[
                     "Keep your registered contact phone accessible",
@@ -273,11 +272,11 @@ class ChildRepository:
 
         return CaseStatusResult(
             case_reference=clean_ref,
-            status="under_review",
-            submitted_at=now_iso,
-            last_updated_at=now_iso,
-            public_message="Case reference is active and under review.",
-            next_steps=["Keep your contact phone active for status updates"],
+            status="not_found",
+            submitted_at=None,
+            last_updated_at=None,
+            public_message="No case was found for that reference.",
+            next_steps=["Check the reference and contact the authority you reported to"],
         )
 
 
