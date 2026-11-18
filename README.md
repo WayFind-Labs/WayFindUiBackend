@@ -61,6 +61,9 @@ The message route holds a per-session turn lock while calling the agent.
 Concurrent turns receive HTTP 409; a Redis outage returns HTTP 503.
 An expired session receives HTTP 410 before an agent turn; Redis touch is
 atomic and cannot recreate an expired gateway session.
+`GET /api/sessions/{id}/snapshot` requires the matching bearer token and a
+live gateway session, then returns the agent's minimal review or receipt event
+for browser refresh. It does not expose the raw conversation or agent state.
 Session creation and messages have caller-address rate limits in addition to
 the per-session message limit. Enabled API writes are bounded before parsing;
 structured form data is also bounded. Configured Redis errors fail closed

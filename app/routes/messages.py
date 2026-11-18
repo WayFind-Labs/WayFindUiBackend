@@ -20,6 +20,28 @@ def get_agent_client(request: Request) -> AgentClient:
     return request.app.state.agent_client
 
 
+@router.get("/sessions/{session_id}/snapshot", response_model=list[AgentEvent])
+async def get_snapshot(
+    session_id: str,
+    request: Request,
+    current_session: str = Depends(get_current_session),
+    agent_client: AgentClient = Depends(get_agent_client),
+) -> list[AgentEvent]:
+    if session_id != current_session:
+        raise HTTPException(status_code=403, detail="Session does not match the access token.")
+    try:
+        if not await request.app.state.session_store.exists(session_id):
+            raise HTTPException(status_code=410, detail="This conversation has expired. Start a new conversation.")
+        events = await agent_client.get_snapshot(session_id)
+        if not await request.app.state.session_store.touch(session_id):
+            raise HTTPException(status_code=410, detail="This conversation has expired. Start a new conversation.")
+        return events
+    except AgentClientError as exc:
+        raise HTTPException(status_code=502, detail="The agent service is temporarily unavailable.") from exc
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="The session service is temporarily unavailable.") from exc
+
+
 @router.post("/sessions/{session_id}/messages", response_model=list[AgentEvent])
 async def send_message(
     session_id: str,

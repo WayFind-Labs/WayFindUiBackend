@@ -34,5 +34,16 @@ class AgentClient:
         except (httpx.HTTPError, ValueError, ValidationError) as exc:
             raise AgentClientError from exc
 
+    async def get_snapshot(self, session_id: str) -> list[AgentEvent]:
+        try:
+            response = await self._client.get(f"/internal/sessions/{session_id}/snapshot")
+            response.raise_for_status()
+            payload = response.json()
+            if not isinstance(payload, list):
+                raise ValueError("Agent snapshot must be a list")
+            return [AgentEvent.model_validate(item) for item in payload]
+        except (httpx.HTTPError, ValueError, ValidationError) as exc:
+            raise AgentClientError from exc
+
     async def close(self) -> None:
         await self._client.aclose()

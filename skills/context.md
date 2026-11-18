@@ -12,6 +12,9 @@ Message and deferred image routes reject expired gateway sessions with HTTP
 410 before agent/storage work. Session touch only extends a key that exists,
 using one atomic Redis operation, so an old token cannot revive an expired
 session.
+The authenticated session snapshot route returns only the agent's minimal
+current review or committed receipt after checking the owning token and live
+gateway session.
 
 ---
 

@@ -26,6 +26,7 @@ class AgentEvent(BaseModel):
     record_id: str | None = None
     submitted_at: str | None = None
     schema_version: str | None = None
+    draft_id: str | None = None
     media_id: str | None = None
     case_reference: str | None = None
     confidence_tier: str | None = None

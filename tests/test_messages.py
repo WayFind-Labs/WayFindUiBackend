@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 import pytest
 from fastapi import HTTPException
 
-from app.routes.messages import send_message
+from app.routes.messages import get_snapshot, send_message
 from schemas.message import AgentEvent, MessageRequest
 
 
@@ -15,6 +15,10 @@ class FakeAgentClient:
     async def send_event(self, session_id: str, event: dict) -> list[AgentEvent]:
         self.calls.append((session_id, event))
         return [AgentEvent(type="assistant_message", content="Received")]
+
+    async def get_snapshot(self, session_id: str) -> list[AgentEvent]:
+        self.calls.append((session_id, "snapshot"))
+        return [AgentEvent(type="request_confirmation", draft_id="draft-current")]
 
 
 class FakeLimiter:
@@ -125,3 +129,22 @@ async def test_expired_session_never_reaches_agent_or_resurrects() -> None:
     assert error.value.status_code == 410
     assert agent.calls == []
     assert store.touched == []
+
+
+@pytest.mark.asyncio
+async def test_snapshot_requires_own_live_session() -> None:
+    store = FakeStore()
+    agent = FakeAgentClient()
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(session_store=store)))
+    with pytest.raises(HTTPException) as forbidden:
+        await get_snapshot("other", request, current_session="owned", agent_client=agent)
+    assert forbidden.value.status_code == 403
+    store.present = False
+    with pytest.raises(HTTPException) as expired:
+        await get_snapshot("owned", request, current_session="owned", agent_client=agent)
+    assert expired.value.status_code == 410
+    assert agent.calls == []
+    store.present = True
+    snapshot = await get_snapshot("owned", request, current_session="owned", agent_client=agent)
+    assert snapshot[0].draft_id == "draft-current"
+    assert agent.calls == [("owned", "snapshot")]

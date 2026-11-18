@@ -37,10 +37,20 @@ async def test_live_found_report_retry_and_new_draft():
             review = next(event for event in first if event["type"] == "request_confirmation")
             draft_id = review["draft_id"]
             assert draft_id
+            restored_draft = await client.get(
+                f"/api/sessions/{session['session_id']}/snapshot", headers=headers,
+            )
+            restored_draft.raise_for_status()
+            assert restored_draft.json()[0]["draft_id"] == draft_id
             saved = await send({"form_data": {"confirm_found_report": True, "draft_id": draft_id}})
             receipt = next(event for event in saved if event["type"] == "submission_complete")
             recorded.append(receipt["record_id"])
             assert receipt["submitted_at"]
+            restored_receipt = await client.get(
+                f"/api/sessions/{session['session_id']}/snapshot", headers=headers,
+            )
+            restored_receipt.raise_for_status()
+            assert restored_receipt.json()[0]["record_id"] == receipt["record_id"]
             return draft_id, receipt["record_id"], receipt["submitted_at"]
 
         try:
