@@ -28,9 +28,14 @@ class FakeLimiter:
 class FakeStore:
     def __init__(self) -> None:
         self.touched = []
+        self.present = True
 
-    async def touch(self, session_id: str) -> None:
+    async def exists(self, _session_id: str) -> bool:
+        return self.present
+
+    async def touch(self, session_id: str) -> bool:
         self.touched.append(session_id)
+        return self.present
 
     @asynccontextmanager
     async def turn_lock(self, _session_id: str):
@@ -104,3 +109,19 @@ async def test_message_rejects_concurrent_turn() -> None:
         await send_message("session-123", MessageRequest(content="Hello"), request,
                            current_session="session-123", agent_client=FakeAgentClient())
     assert error.value.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_expired_session_never_reaches_agent_or_resurrects() -> None:
+    store = FakeStore()
+    store.present = False
+    agent = FakeAgentClient()
+    request = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(
+        rate_limiter=FakeLimiter(), session_store=store, event_broker=FakeBroker(),
+    )))
+    with pytest.raises(HTTPException) as error:
+        await send_message("expired", MessageRequest(content="Found a child"), request,
+                           current_session="expired", agent_client=agent)
+    assert error.value.status_code == 410
+    assert agent.calls == []
+    assert store.touched == []

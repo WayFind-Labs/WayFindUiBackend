@@ -58,6 +58,8 @@ async def send_message(
         async with request.app.state.session_store.turn_lock(session_id) as acquired:
             if not acquired:
                 raise HTTPException(status_code=409, detail="Another message is being processed for this session.")
+            if not await request.app.state.session_store.exists(session_id):
+                raise HTTPException(status_code=410, detail="This conversation has expired. Start a new conversation.")
             events = await agent_client.send_event(session_id, event_payload)
     except AgentClientError as exc:
         raise HTTPException(
@@ -72,7 +74,8 @@ async def send_message(
     for event in events:
         await request.app.state.event_broker.push(session_id, event)
     try:
-        await request.app.state.session_store.touch(session_id)
+        if not await request.app.state.session_store.touch(session_id):
+            raise HTTPException(status_code=410, detail="This conversation has expired. Start a new conversation.")
     except RedisError as exc:
         raise HTTPException(status_code=503, detail="The session service is temporarily unavailable.") from exc
     return events

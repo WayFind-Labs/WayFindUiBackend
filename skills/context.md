@@ -8,6 +8,10 @@ For the found-child MVP, the local frontend origin can use either
 `http://localhost:3000` or `http://127.0.0.1:3000`; the gateway CORS setting
 must match the browser origin exactly. The deferred guardian routes are not
 part of the active found-child intake.
+Message and deferred image routes reject expired gateway sessions with HTTP
+410 before agent/storage work. Session touch only extends a key that exists,
+using one atomic Redis operation, so an old token cannot revive an expired
+session.
 
 ---
 

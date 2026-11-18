@@ -64,15 +64,20 @@ class SessionStore:
 
         return session_id in self._memory_store
 
-    async def touch(self, session_id: str) -> None:
+    async def touch(self, session_id: str) -> bool:
         timestamp = datetime.now(timezone.utc).isoformat()
         if self._redis is not None:
-            await self._redis.hset(self._key(session_id), mapping={"last_active": timestamp})
-            await self._redis.expire(self._key(session_id), self._ttl_seconds)
-            return
+            return bool(await self._redis.eval(
+                "if redis.call('EXISTS', KEYS[1]) == 0 then return 0 end "
+                "redis.call('HSET', KEYS[1], 'last_active', ARGV[1]) "
+                "redis.call('EXPIRE', KEYS[1], ARGV[2]) return 1",
+                1, self._key(session_id), timestamp, self._ttl_seconds,
+            ))
 
         if session_id in self._memory_store:
             self._memory_store[session_id]["last_active"] = timestamp
+            return True
+        return False
 
     async def close(self) -> None:
         if self._redis:

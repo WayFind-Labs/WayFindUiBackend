@@ -29,6 +29,9 @@ async def upload_image(
             detail="Session does not match the access token.",
         )
 
+    if not await request.app.state.session_store.exists(session_id):
+        raise HTTPException(status_code=410, detail="This conversation has expired. Start a new conversation.")
+
     await request.app.state.rate_limiter.check_image(session_id)
     try:
         await image_service.validate(file)
@@ -52,5 +55,6 @@ async def upload_image(
         )
 
     media_id = await image_service.store(file_bytes, file.content_type or "")
-    await request.app.state.session_store.touch(session_id)
+    if not await request.app.state.session_store.touch(session_id):
+        raise HTTPException(status_code=410, detail="This conversation has expired. Start a new conversation.")
     return ImageUploadResponse(media_id=media_id)

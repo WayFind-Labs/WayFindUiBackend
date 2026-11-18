@@ -15,8 +15,11 @@ class FakeLimiter:
 
 
 class FakeStore:
-    async def touch(self, _session_id: str) -> None:
-        return None
+    async def exists(self, _session_id: str) -> bool:
+        return True
+
+    async def touch(self, _session_id: str) -> bool:
+        return True
 
 
 def upload(name: str, content: bytes, content_type: str) -> UploadFile:

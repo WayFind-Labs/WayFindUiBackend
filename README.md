@@ -59,6 +59,8 @@ under `wayfind:session:`; agent state is stored separately under
 contract test when both checkouts are present.
 The message route holds a per-session turn lock while calling the agent.
 Concurrent turns receive HTTP 409; a Redis outage returns HTTP 503.
+An expired session receives HTTP 410 before an agent turn; Redis touch is
+atomic and cannot recreate an expired gateway session.
 Session creation and messages have caller-address rate limits in addition to
 the per-session message limit. Enabled API writes are bounded before parsing;
 structured form data is also bounded. Configured Redis errors fail closed
