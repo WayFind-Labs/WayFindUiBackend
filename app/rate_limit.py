@@ -14,19 +14,19 @@ class RateLimiter:
         redis_url: str,
         message_limit: int,
         image_limit: int,
+        session_limit: int = 10,
+        message_ip_limit: int = 60,
     ) -> None:
         self._message_limit = message_limit
         self._image_limit = image_limit
+        self._session_limit = session_limit
+        self._message_ip_limit = message_ip_limit
         self._redis = None
         self._memory_counts: dict[str, list[float]] = {}
 
         if redis_url and not redis_url.startswith("memory"):
-            try:
-                from redis.asyncio import Redis
-                self._redis = Redis.from_url(redis_url, decode_responses=True)
-            except Exception as exc:
-                logger.warning("Redis rate limiter init failed (%s), using in-memory", exc)
-                self._redis = None
+            from redis.asyncio import Redis
+            self._redis = Redis.from_url(redis_url, decode_responses=True)
 
     async def _check(
         self,
@@ -51,9 +51,9 @@ class RateLimiter:
                 return
             except HTTPException:
                 raise
-            except Exception as exc:
-                logger.warning("Redis error in rate limiter (%s), switching to in-memory", exc)
-                self._redis = None
+            except Exception:
+                logger.warning("Redis rate limiter unavailable")
+                raise
 
         # In-memory sliding window check
         now = time.time()
@@ -75,6 +75,12 @@ class RateLimiter:
             limit=self._message_limit,
             window_seconds=60,
         )
+
+    async def check_message_ip(self, client_ip: str) -> None:
+        await self._check(client_ip, "message_ip", self._message_ip_limit, 60)
+
+    async def check_session_creation(self, client_ip: str) -> None:
+        await self._check(client_ip, "sessions", self._session_limit, 60)
 
     async def check_image(self, session_id: str) -> None:
         await self._check(
@@ -100,4 +106,6 @@ def get_rate_limiter() -> RateLimiter:
         redis_url=settings.redis_url,
         message_limit=settings.rate_limit_messages_per_minute,
         image_limit=settings.rate_limit_images_per_hour,
+        session_limit=settings.rate_limit_sessions_per_minute,
+        message_ip_limit=settings.rate_limit_messages_per_ip_per_minute,
     )

@@ -115,6 +115,10 @@ configuration, Redis and MCP SSE; `/health` is process liveness only.
 Readiness also pings Redis and rejects memory mode for live intake.
 Message turns use `wayfind:turn:{session_id}` Redis locks with a local demo
 lock; overlap returns 409 and Redis errors return 503.
+Session creation and messages are rate limited by caller address as well as
+per session. Enabled API write bodies are bounded before parsing and form
+payloads have a separate size bound. Configured Redis failures now propagate;
+local-memory fallback is limited to explicitly configured demo mode.
 Schema setup is explicit via `python -m db.migrate`; report requests do not
 create database tables. Readiness requires the migrated table.
 The sole MVP admin can list reports with `ADMIN_API_KEY` and close a case after

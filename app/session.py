@@ -17,12 +17,8 @@ class SessionStore:
         self._turn_locks: dict[str, asyncio.Lock] = {}
 
         if redis_url and not redis_url.startswith("memory"):
-            try:
-                from redis.asyncio import Redis
-                self._redis = Redis.from_url(redis_url, decode_responses=True)
-            except Exception as exc:
-                logger.warning("Redis init failed (%s), using in-memory session store", exc)
-                self._redis = None
+            from redis.asyncio import Redis
+            self._redis = Redis.from_url(redis_url, decode_responses=True)
 
     def _key(self, session_id: str) -> str:
         return f"{self._key_prefix}{session_id}"
@@ -54,36 +50,26 @@ class SessionStore:
         timestamp = datetime.now(timezone.utc).isoformat()
         mapping = {"created_at": timestamp, "last_active": timestamp}
 
-        if self._redis:
-            try:
-                await self._redis.hset(self._key(session_id), mapping=mapping)
-                await self._redis.expire(self._key(session_id), self._ttl_seconds)
-                return session_id
-            except Exception as exc:
-                logger.warning("Redis error on create (%s), switching to in-memory", exc)
-                self._redis = None
+        if self._redis is not None:
+            await self._redis.hset(self._key(session_id), mapping=mapping)
+            await self._redis.expire(self._key(session_id), self._ttl_seconds)
+            return session_id
 
         self._memory_store[session_id] = mapping
         return session_id
 
     async def exists(self, session_id: str) -> bool:
-        if self._redis:
-            try:
-                return bool(await self._redis.exists(self._key(session_id)))
-            except Exception:
-                self._redis = None
+        if self._redis is not None:
+            return bool(await self._redis.exists(self._key(session_id)))
 
         return session_id in self._memory_store
 
     async def touch(self, session_id: str) -> None:
         timestamp = datetime.now(timezone.utc).isoformat()
-        if self._redis:
-            try:
-                await self._redis.hset(self._key(session_id), mapping={"last_active": timestamp})
-                await self._redis.expire(self._key(session_id), self._ttl_seconds)
-                return
-            except Exception:
-                self._redis = None
+        if self._redis is not None:
+            await self._redis.hset(self._key(session_id), mapping={"last_active": timestamp})
+            await self._redis.expire(self._key(session_id), self._ttl_seconds)
+            return
 
         if session_id in self._memory_store:
             self._memory_store[session_id]["last_active"] = timestamp

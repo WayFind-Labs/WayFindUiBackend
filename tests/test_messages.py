@@ -21,6 +21,9 @@ class FakeLimiter:
     async def check_message(self, _session_id: str) -> None:
         return None
 
+    async def check_message_ip(self, _client_ip: str) -> None:
+        return None
+
 
 class FakeStore:
     def __init__(self) -> None:

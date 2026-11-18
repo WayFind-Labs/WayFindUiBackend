@@ -1,11 +1,19 @@
+import json
 from typing import Any
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class MessageRequest(BaseModel):
     content: str | None = Field(default=None, max_length=2000)
-    media_id: str | None = None
+    media_id: str | None = Field(default=None, max_length=128)
     form_data: dict[str, Any] | None = None
+
+    @field_validator("form_data")
+    @classmethod
+    def bound_form_data(cls, value: dict[str, Any] | None) -> dict[str, Any] | None:
+        if value is not None and len(json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")) > 8192:
+            raise ValueError("Form data is too large")
+        return value
 
 
 class AgentEvent(BaseModel):

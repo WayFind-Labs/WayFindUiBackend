@@ -11,6 +11,8 @@ class Settings(BaseSettings):
     port: int = 8001
     redis_url: str = "redis://localhost:6379"
     rate_limit_messages_per_minute: int = 20
+    rate_limit_sessions_per_minute: int = 10
+    rate_limit_messages_per_ip_per_minute: int = 60
     rate_limit_images_per_hour: int = 10
     agent_service_url: str = "http://localhost:8000"
     shelter_backend_api_key: str = "changeme-dev-secret"

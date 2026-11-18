@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import Settings, get_settings
+from app.body_limit import IntakeBodyLimitMiddleware
 from app.rate_limit import RateLimiter
 from app.routes.cases import router as cases_router
 from app.routes.children import router as children_router
@@ -33,6 +34,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         redis_url=settings.redis_url,
         message_limit=settings.rate_limit_messages_per_minute,
         image_limit=settings.rate_limit_images_per_hour,
+        session_limit=settings.rate_limit_sessions_per_minute,
+        message_ip_limit=settings.rate_limit_messages_per_ip_per_minute,
     )
     app.state.agent_client = AgentClient(
         base_url=settings.agent_service_url,
@@ -63,6 +66,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redis_url=settings.redis_url,
         message_limit=settings.rate_limit_messages_per_minute,
         image_limit=settings.rate_limit_images_per_hour,
+        session_limit=settings.rate_limit_sessions_per_minute,
+        message_ip_limit=settings.rate_limit_messages_per_ip_per_minute,
     )
     app.state.agent_client = AgentClient(
         base_url=settings.agent_service_url,
@@ -77,6 +82,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+    )
+    app.add_middleware(
+        IntakeBodyLimitMiddleware,
+        image_max_bytes=(settings.max_image_size_mb + 1) * 1024 * 1024,
     )
 
     api_router = APIRouter(prefix="/api")

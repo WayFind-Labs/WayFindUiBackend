@@ -52,6 +52,11 @@ only. The agent readiness check covers model configuration, Redis and MCP SSE.
 Readiness also requires shared Redis reachability; memory mode is demo only.
 The message route holds a per-session turn lock while calling the agent.
 Concurrent turns receive HTTP 409; a Redis outage returns HTTP 503.
+Session creation and messages have caller-address rate limits in addition to
+the per-session message limit. Enabled API writes are bounded before parsing;
+structured form data is also bounded. Configured Redis errors fail closed
+instead of switching session or rate-limit state to local memory. Configure
+trusted proxy headers at deployment so the caller address is accurate.
 Apply `python -m db.migrate` before starting the gateway. The migration is
 idempotent and creates the found-report table and submitted-at index. Readiness
 returns 503 until the table exists. For MVP operations, the project owner is

@@ -34,8 +34,10 @@ async def send_message(
             detail="Session does not match the access token.",
         )
 
-    await request.app.state.rate_limiter.check_message(session_id)
     try:
+        client_ip = request.client.host if getattr(request, "client", None) else "unknown"
+        await request.app.state.rate_limiter.check_message_ip(client_ip)
+        await request.app.state.rate_limiter.check_message(session_id)
         if body.form_data is not None:
             event_payload = {
                 "type": "user_form_response",
@@ -69,5 +71,8 @@ async def send_message(
 
     for event in events:
         await request.app.state.event_broker.push(session_id, event)
-    await request.app.state.session_store.touch(session_id)
+    try:
+        await request.app.state.session_store.touch(session_id)
+    except RedisError as exc:
+        raise HTTPException(status_code=503, detail="The session service is temporarily unavailable.") from exc
     return events
