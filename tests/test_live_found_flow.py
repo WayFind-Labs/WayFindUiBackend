@@ -34,7 +34,15 @@ async def test_live_found_report_retry_and_new_draft():
             first = await send({"content": f"I found an unaccompanied child at {location}. This is a synthetic test report only."})
             assert first[0]["type"] == "assistant_message"
             assert "immediate danger" in first[0]["content"].lower()
-            review = next(event for event in first if event["type"] == "request_confirmation")
+            events = first
+            for _ in range(5):
+                review = next((event for event in events if event["type"] == "request_confirmation"), None)
+                if review:
+                    break
+                requested = next(event for event in events if event["type"] == "request_information")
+                field = requested["fields"][0]
+                events = await send({"form_data": {field: None, "_field_statuses": {field: "unknown"}}})
+            assert review is not None
             draft_id = review["draft_id"]
             assert draft_id
             restored_draft = await client.get(

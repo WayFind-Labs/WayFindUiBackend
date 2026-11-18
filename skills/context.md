@@ -18,6 +18,10 @@ gateway session.
 The owner reports irregular sole-admin review and no guaranteed response time.
 The public report/data contact is `contact@wayfind.com`; no automated report
 delivery to authorities or public contact-form backend exists.
+The synthetic live found-flow contract covers progressive optional intake,
+explicit unknown responses, draft/receipt snapshots and durable readback.
+Current public conversational scope is English-only; Urdu and Roman Urdu are
+deferred until a later evaluated language rollout.
 
 ---
 

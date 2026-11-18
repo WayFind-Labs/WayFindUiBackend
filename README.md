@@ -57,6 +57,11 @@ Its credential lives only in ignored `.env` files. Gateway sessions are hashes
 under `wayfind:session:`; agent state is stored separately under
 `wayfind:agent-state:`. `RUN_LIVE_REDIS=1` enables the synthetic shared-state
 contract test when both checkouts are present.
+The opt-in live found-flow test answers optional follow-ups with explicit
+unknown statuses before confirming a partial report, then verifies draft and
+receipt snapshots through the gateway.
+The conversational MVP is English-only; Urdu and Roman Urdu are future language
+rollout work rather than current gateway or agent support claims.
 The message route holds a per-session turn lock while calling the agent.
 Concurrent turns receive HTTP 409; a Redis outage returns HTTP 503.
 An expired session receives HTTP 410 before an agent turn; Redis touch is
