@@ -4,6 +4,11 @@
 **Architecture Model**: Deterministic-First Hybrid Architecture with Edge Empathetic AI  
 **Role**: Core API Gateway, Registry, Temporal Matching Engine, Communication Gateway, and Alerting Service.
 
+For the found-child MVP, the local frontend origin can use either
+`http://localhost:3000` or `http://127.0.0.1:3000`; the gateway CORS setting
+must match the browser origin exactly. The deferred guardian routes are not
+part of the active found-child intake.
+
 ---
 
 ## 1. What Is This Repository?
@@ -113,6 +118,10 @@ The gateway readiness endpoint tests database and the authenticated agent
 `/ready` route with the shared internal key. Agent readiness covers model
 configuration, Redis and MCP SSE; `/health` is process liveness only.
 Readiness also pings Redis and rejects memory mode for live intake.
+Layerbase managed Redis over TLS is the local MVP shared state provider.
+Gateway session hashes use `wayfind:session:` and agent state strings use
+`wayfind:agent-state:`. A synthetic live two-turn namespace contract passed;
+credentials remain in ignored local environment files.
 Message turns use `wayfind:turn:{session_id}` Redis locks with a local demo
 lock; overlap returns 409 and Redis errors return 503.
 Session creation and messages are rate limited by caller address as well as

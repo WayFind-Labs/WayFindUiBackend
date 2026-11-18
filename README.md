@@ -28,6 +28,8 @@ uv run uvicorn app.main:app --reload --host 0.0.0.0 --port 8001
 The API will be available at `http://localhost:8001`. Redis and the internal
 agent service must be running before the session and message endpoints are
 used.
+Local CORS allows both `http://localhost:3000` and `http://127.0.0.1:3000`.
+Set `CORS_ORIGINS` to the deployed frontend origin before public deployment.
 
 ## Project guidance
 
@@ -50,6 +52,11 @@ The documented default service key is refused for report writes.
 authenticated readiness endpoint with bounded timeouts; `/health` is liveness
 only. The agent readiness check covers model configuration, Redis and MCP SSE.
 Readiness also requires shared Redis reachability; memory mode is demo only.
+The local MVP shared Redis provider is Layerbase managed Redis over TLS.
+Its credential lives only in ignored `.env` files. Gateway sessions are hashes
+under `wayfind:session:`; agent state is stored separately under
+`wayfind:agent-state:`. `RUN_LIVE_REDIS=1` enables the synthetic shared-state
+contract test when both checkouts are present.
 The message route holds a per-session turn lock while calling the agent.
 Concurrent turns receive HTTP 409; a Redis outage returns HTTP 503.
 Session creation and messages have caller-address rate limits in addition to
