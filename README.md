@@ -78,6 +78,10 @@ Set a private `ADMIN_API_KEY` for the sole MVP reviewer. `GET /api/admin/reports
 requires `X-Admin-Key` and returns stored reports. To close a case after
 relocation or reunification, send `DELETE /api/admin/reports/{reference}` with
 the same header and JSON `{"outcome":"relocated"}` or `{"outcome":"reunited"}`.
+The sole MVP administrator reviews reports irregularly, without a guaranteed
+monitoring or response time. Public report, complaint and data requests go to
+`contact@wayfind.com`; this address is an operational contact, not an automated
+notification or response integration.
 The child report is deleted and a non-identifying closure record remains.
 The `submission_complete` event schema accepts the committed `submitted_at`
 timestamp from the agent for the public receipt.

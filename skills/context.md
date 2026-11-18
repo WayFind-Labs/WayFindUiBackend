@@ -15,6 +15,9 @@ session.
 The authenticated session snapshot route returns only the agent's minimal
 current review or committed receipt after checking the owning token and live
 gateway session.
+The owner reports irregular sole-admin review and no guaranteed response time.
+The public report/data contact is `contact@wayfind.com`; no automated report
+delivery to authorities or public contact-form backend exists.
 
 ---
 
