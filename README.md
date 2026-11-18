@@ -40,14 +40,15 @@ Found-child intake uses `DATABASE_URL` and returns a reference only after the
 PostgreSQL insert succeeds. The `FoundChildIntakeV1` request rejects unknown
 fields. The public child routes remain disabled by default; the internal
 submission path must be configured and verified before live intake. Database
-connect and command timeouts are bounded. A configured Neon connection has not
-yet been verified by the automated suite.
+connect and command timeouts are bounded. A synthetic live Neon insert,
+readback, idempotency and cleanup rehearsal has passed.
 
 The agent submits to `POST /api/internal/children/found` with the shared
 `X-Internal-Key`. Public child and case routes remain disabled by default.
 The documented default service key is refused for report writes.
-`/ready` checks nondefault credentials, database connectivity and the agent
-health endpoint with bounded timeouts; `/health` is liveness only.
+`/ready` checks nondefault credentials, database connectivity and the agent's
+authenticated readiness endpoint with bounded timeouts; `/health` is liveness
+only. The agent readiness check covers model configuration, Redis and MCP SSE.
 Readiness also requires shared Redis reachability; memory mode is demo only.
 The message route holds a per-session turn lock while calling the agent.
 Concurrent turns receive HTTP 409; a Redis outage returns HTTP 503.

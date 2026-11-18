@@ -109,8 +109,9 @@ child and case routes are feature gated by default.
 The report write route is `/api/internal/children/found` and requires the
 shared `X-Internal-Key` configured as `SHELTER_BACKEND_API_KEY`.
 The default development value is rejected by the report endpoint.
-The gateway readiness endpoint tests database and agent reachability, while
-the health endpoint only indicates the gateway process is running.
+The gateway readiness endpoint tests database and the authenticated agent
+`/ready` route with the shared internal key. Agent readiness covers model
+configuration, Redis and MCP SSE; `/health` is process liveness only.
 Readiness also pings Redis and rejects memory mode for live intake.
 Message turns use `wayfind:turn:{session_id}` Redis locks with a local demo
 lock; overlap returns 409 and Redis errors return 503.

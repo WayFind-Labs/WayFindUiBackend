@@ -130,7 +130,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             finally:
                 await connection.close()
             async with httpx.AsyncClient(timeout=3) as client:
-                response = await client.get(f"{settings.agent_service_url.rstrip('/')}/health")
+                response = await client.get(
+                    f"{settings.agent_service_url.rstrip('/')}/ready",
+                    headers={"X-Internal-Key": settings.shelter_backend_api_key},
+                )
                 response.raise_for_status()
             redis = Redis.from_url(settings.redis_url, socket_connect_timeout=3, socket_timeout=3)
             try:
