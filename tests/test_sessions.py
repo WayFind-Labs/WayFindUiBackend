@@ -92,3 +92,28 @@ async def test_configured_rate_limit_failure_never_uses_local_counts():
     with pytest.raises(RedisError):
         await limiter.check_message("session-123")
     assert limiter._memory_counts == {}
+
+
+@pytest.mark.asyncio
+async def test_transient_rate_limit_redis_error_retries_once():
+    limiter = RateLimiter("redis://synthetic.invalid:6379/0", message_limit=20, image_limit=10)
+
+    class FlakyRedis:
+        calls = 0
+        expired = False
+
+        async def incr(self, _key):
+            self.calls += 1
+            if self.calls == 1:
+                raise RedisError("synthetic transient outage")
+            return 1
+
+        async def expire(self, _key, _seconds):
+            self.expired = True
+
+    fake = FlakyRedis()
+    limiter._redis = fake
+    await limiter.check_message("session-123")
+    assert fake.calls == 2
+    assert fake.expired is True
+    assert limiter._memory_counts == {}

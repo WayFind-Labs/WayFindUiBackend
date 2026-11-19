@@ -19,7 +19,7 @@ report = FoundChildReport(
     clothing=['red shirt'], identifying_features=['glasses'],
     found_location='Synthetic market', found_at='2026-11-17T10:00:00Z',
     current_circumstances='safe with finder', authorities_contacted=False,
-    reporter_name='Synthetic Finder', reporter_contact='synthetic@example.invalid',
+    reporter_name='Synthetic Finder', reporter_contact='+1 202 555 0131',
     description='Synthetic cross-service contract check', media_reference=None,
     jurisdiction='Example region', submission_id='contract-test-1',
 )

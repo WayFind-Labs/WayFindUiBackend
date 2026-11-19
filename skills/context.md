@@ -142,6 +142,8 @@ Session creation and messages are rate limited by caller address as well as
 per session. Enabled API write bodies are bounded before parsing and form
 payloads have a separate size bound. Configured Redis failures now propagate;
 local-memory fallback is limited to explicitly configured demo mode.
+Rate-limit Redis commands retry a transient provider error once; a persistent
+error remains a 503 and cannot silently switch to process memory.
 Schema setup is explicit via `python -m db.migrate`; report requests do not
 create database tables. Readiness requires the migrated table.
 The sole MVP admin can list reports with `ADMIN_API_KEY` and close a case after
@@ -150,3 +152,7 @@ keeps only reference, outcome and time in `found_report_closures`.
 The gateway event schema passes through the committed report timestamp.
 Agent and gateway `FoundChildIntakeV1` age/height bounds agree; the server
 sets `received_at` on insert and preserves the remaining accepted fields.
+The intake schema requires the finder's full name and a valid phone number
+before persistence. The format permits international numbers; no country is
+inferred. The sole-admin readback can access these private fields for a later
+verified handover, while public receipts expose only reference and time.

@@ -1,6 +1,7 @@
 """Opt-in synthetic public rehearsal through Groq, Layerbase, Neon and admin readback."""
 
 import os
+import asyncio
 
 import httpx
 import pytest
@@ -20,6 +21,9 @@ async def test_live_found_report_retry_and_new_draft():
 
     async with httpx.AsyncClient(base_url="http://127.0.0.1:8001", timeout=90) as client:
         created = await client.post("/api/sessions")
+        if created.status_code == 503:
+            await asyncio.sleep(0.5)
+            created = await client.post("/api/sessions")
         created.raise_for_status()
         session = created.json()
         route = f"/api/sessions/{session['session_id']}/messages"
@@ -35,13 +39,21 @@ async def test_live_found_report_retry_and_new_draft():
             assert first[0]["type"] == "assistant_message"
             assert "immediate danger" in first[0]["content"].lower()
             events = first
-            for _ in range(5):
+            replies = (
+                "I do not know the child's age.",
+                "I could not see the child's clothing.",
+                "I do not know whether the child is hurt.",
+                "I do not know any visible distinguishing features.",
+                "My full name is Synthetic Finder.",
+                "My phone number is +1 202 555 0131.",
+            )
+            for reply in replies:
                 review = next((event for event in events if event["type"] == "request_confirmation"), None)
                 if review:
                     break
-                requested = next(event for event in events if event["type"] == "request_information")
-                field = requested["fields"][0]
-                events = await send({"form_data": {field: None, "_field_statuses": {field: "unknown"}}})
+                assert all(event["type"] != "request_information" for event in events)
+                events = await send({"content": reply})
+            review = next((event for event in events if event["type"] == "request_confirmation"), None)
             assert review is not None
             draft_id = review["draft_id"]
             assert draft_id

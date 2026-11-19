@@ -80,12 +80,12 @@ async def test_internal_report_requires_service_identity(app):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         response = await client.post(
             "/api/internal/children/found",
-            json={"found_location": "Market", "schema_version": "FoundChildIntakeV1"},
+                json={"found_location": "Market", "reporter_name": "Synthetic Finder", "reporter_contact": "+1 202 555 0131", "schema_version": "FoundChildIntakeV1"},
         )
         assert response.status_code == 403
         default_key_response = await client.post(
             "/api/internal/children/found",
             headers={"X-Internal-Key": "changeme-dev-secret"},
-            json={"found_location": "Market"},
+                json={"found_location": "Market", "reporter_name": "Synthetic Finder", "reporter_contact": "+1 202 555 0131"},
         )
         assert default_key_response.status_code == 403

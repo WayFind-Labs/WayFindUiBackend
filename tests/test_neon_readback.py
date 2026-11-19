@@ -33,7 +33,7 @@ async def test_live_report_readback_and_idempotency():
             current_circumstances="safe with finder",
             authorities_contacted=False,
             reporter_name="Synthetic Finder",
-            reporter_contact="synthetic@example.invalid",
+            reporter_contact="+1 202 555 0131",
             jurisdiction="Example region",
             submission_id=submission_id,
             description="Automated synthetic storage check; no real child",

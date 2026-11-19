@@ -1,7 +1,9 @@
 import logging
 import time
+import asyncio
 from functools import lru_cache
 from fastapi import HTTPException, status
+from redis.exceptions import RedisError
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +30,14 @@ class RateLimiter:
             from redis.asyncio import Redis
             self._redis = Redis.from_url(redis_url, decode_responses=True)
 
+    async def _redis_with_retry(self, operation):
+        """Retry one transient Layerbase error without switching to memory mode."""
+        try:
+            return await operation()
+        except RedisError:
+            await asyncio.sleep(0.25)
+            return await operation()
+
     async def _check(
         self,
         session_id: str,
@@ -39,9 +49,9 @@ class RateLimiter:
             try:
                 window = int(time.time() // window_seconds)
                 key = f"{self._key_prefix}{resource}:{session_id}:{window}"
-                count = await self._redis.incr(key)
+                count = await self._redis_with_retry(lambda: self._redis.incr(key))
                 if count == 1:
-                    await self._redis.expire(key, window_seconds + 1)
+                    await self._redis_with_retry(lambda: self._redis.expire(key, window_seconds + 1))
                 if count > limit:
                     raise HTTPException(
                         status_code=status.HTTP_429_TOO_MANY_REQUESTS,

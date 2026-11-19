@@ -40,10 +40,17 @@ Architecture boundaries and API contracts are documented in
 
 Found-child intake uses `DATABASE_URL` and returns a reference only after the
 PostgreSQL insert succeeds. The `FoundChildIntakeV1` request rejects unknown
-fields. The public child routes remain disabled by default; the internal
+fields and now requires the finder's full name and phone number. Phone
+validation accepts international digits with common separators, without
+assuming a launch country. Contact stays in the private report readback and
+does not appear in the public receipt. A missing or invalid contact is a 422
+request and cannot create a report. The public child routes remain disabled by default; the internal
 submission path must be configured and verified before live intake. Database
 connect and command timeouts are bounded. A synthetic live Neon insert,
 readback, idempotency and cleanup rehearsal has passed.
+Layerbase Redis rate-limit commands retry one transient Redis error after a
+short delay. Persistent errors still fail closed with 503 and never switch to
+in-memory counts.
 
 The agent submits to `POST /api/internal/children/found` with the shared
 `X-Internal-Key`. Public child and case routes remain disabled by default.

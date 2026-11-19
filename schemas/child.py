@@ -7,7 +7,7 @@ guardian registrations, and candidate results in ShelterAppUiBackend.
 from __future__ import annotations
 
 from typing import Any, Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class AgeRange(BaseModel):
@@ -91,10 +91,28 @@ class FoundChildReport(BaseModel):
     found_at: str | None = None
     current_circumstances: str | None = None
     authorities_contacted: bool | None = None
-    reporter_name: str | None = None
-    reporter_contact: str | None = None
+    reporter_name: str = Field(min_length=3, max_length=255)
+    reporter_contact: str = Field(min_length=7, max_length=64)
     description: str | None = None
     media_reference: str | None = None
+
+    @field_validator("reporter_name")
+    @classmethod
+    def full_reporter_name(cls, value: str) -> str:
+        name = value.strip()
+        if len(name.split()) < 2:
+            raise ValueError("Provide the finder's full name")
+        return name
+
+    @field_validator("reporter_contact")
+    @classmethod
+    def reporter_phone(cls, value: str) -> str:
+        phone = value.strip()
+        if not 7 <= sum(char.isdigit() for char in phone) <= 15 or any(
+            char not in "+-() .0123456789" for char in phone
+        ):
+            raise ValueError("Provide a valid contact phone number")
+        return phone
 
 
 class FoundChildSubmissionResult(BaseModel):
