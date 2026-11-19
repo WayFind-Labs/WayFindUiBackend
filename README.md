@@ -1,5 +1,15 @@
 # WayFind UI Backend
 
+## Render container
+
+The root `Dockerfile` serves this gateway as a private service in the agent
+repository's `render.yaml` Blueprint. At startup it reads Render's internal
+`AGENT_HOSTPORT`, applies the idempotent PostgreSQL found-report migration,
+then starts Uvicorn on `0.0.0.0:$PORT`. Provide `DATABASE_URL` for Neon and
+`REDIS_URL` for Layerbase as Render secrets. The Blueprint generates the JWT,
+admin, and shared internal API keys. Next.js proxies browser `/api/*` calls to
+this service, so no browser CORS origin is needed.
+
 Public FastAPI gateway between the WayFind Next.js PWA and the internal
 WayFindMCPClient agent service.
 

@@ -1,5 +1,14 @@
 # Shelter Backend — Architecture & Context Reference
 
+## Temporary Render deployment
+
+The gateway Docker image is a private Render service started by the agent
+repository's `render.yaml`. Startup constructs `AGENT_SERVICE_URL` from the
+agent's private `hostport`, runs the idempotent found-report migration against
+Neon, then serves Uvicorn on Render's `PORT`. The frontend sends browser API
+calls through its same-origin Next.js rewrite. Layerbase remains the shared
+Redis provider; Neon remains the durable report store.
+
 **Repository**: `e:\React\Shelter\ShelterAppUiBackend`  
 **Architecture Model**: Deterministic-First Hybrid Architecture with Edge Empathetic AI  
 **Role**: Core API Gateway, Registry, Temporal Matching Engine, Communication Gateway, and Alerting Service.
