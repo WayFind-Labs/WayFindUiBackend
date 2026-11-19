@@ -13,8 +13,10 @@ Message and deferred image routes reject expired gateway sessions with HTTP
 using one atomic Redis operation, so an old token cannot revive an expired
 session.
 The authenticated session snapshot route returns only the agent's minimal
-current review or committed receipt after checking the owning token and live
-gateway session.
+current follow-up, review or committed receipt after checking the owning token
+and live gateway session. `optional_field` and `draft_id` pass through the
+gateway so the frontend can offer Skip and Clear draft without guessing from
+reply text.
 The owner reports irregular sole-admin review and no guaranteed response time.
 The public report/data contact is `contact@wayfind.com`; no automated report
 delivery to authorities or public contact-form backend exists.

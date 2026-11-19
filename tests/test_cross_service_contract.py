@@ -6,6 +6,15 @@ import sys
 from pathlib import Path
 
 from schemas.child import FoundChildReport
+from schemas.message import AgentEvent
+
+
+def test_optional_intake_action_survives_gateway_event_contract():
+    event = AgentEvent.model_validate({
+        "type": "assistant_message", "content": "What is the child wearing?",
+        "draft_id": "synthetic-draft", "optional_field": "clothing",
+    })
+    assert event.model_dump(exclude_none=True)["optional_field"] == "clothing"
 
 
 def test_full_agent_report_round_trips_gateway_contract():
