@@ -137,11 +137,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
             connection = await asyncpg.connect(settings.database_url, timeout=3)
             try:
-                table_name = await connection.fetchval(
-                    "SELECT to_regclass('public.found_child_reports')", timeout=3
+                migrated_tables = await connection.fetchval(
+                    """SELECT (to_regclass('public.found_child_reports') IS NOT NULL)::int
+                            + (to_regclass('public.missing_child_reports') IS NOT NULL)::int
+                            + (to_regclass('public.advance_child_registrations') IS NOT NULL)::int""",
+                    timeout=3,
                 )
-                if table_name is None:
-                    raise RuntimeError("found_child_reports migration is missing")
+                if migrated_tables != 3:
+                    raise RuntimeError("Wayfind report intake migration is missing")
             finally:
                 await connection.close()
             async with httpx.AsyncClient(timeout=3) as client:

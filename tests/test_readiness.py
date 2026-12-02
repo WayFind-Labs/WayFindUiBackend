@@ -36,7 +36,7 @@ async def test_gateway_readiness_requires_authenticated_agent_readiness(monkeypa
     app = create_app(settings)
     readiness = next(route.endpoint for route in app.routes if getattr(route, "path", None) == "/ready")
 
-    database = MagicMock(fetchval=AsyncMock(return_value="found_child_reports"), close=AsyncMock())
+    database = MagicMock(fetchval=AsyncMock(return_value=3), close=AsyncMock())
     monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=database))
     redis = MagicMock(ping=AsyncMock(return_value=True), aclose=AsyncMock())
     monkeypatch.setattr("redis.asyncio.Redis.from_url", lambda *args, **kwargs: redis)
@@ -58,3 +58,8 @@ async def test_gateway_readiness_requires_authenticated_agent_readiness(monkeypa
     agent_response.raise_for_status.side_effect = RuntimeError("agent not ready")
     not_ready = await readiness()
     assert not_ready.status_code == 503
+
+    agent_response.raise_for_status.side_effect = None
+    database.fetchval.return_value = 2
+    missing_migration = await readiness()
+    assert missing_migration.status_code == 503
