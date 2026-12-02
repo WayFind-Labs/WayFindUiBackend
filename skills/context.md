@@ -13,6 +13,9 @@ and no search or matching occurs on submission. Do not enable the legacy
 in-memory guardian API to expose this work. Run `python -m db.migrate` before
 using the new endpoints. The cross-service implementation order is in the
 agent repository's `docs/POST_MVP_IMPLEMENTATION_PLAN.md`.
+On 2 December the migration and an opt-in synthetic Neon test passed for both
+report types, duplicate receipt, readback through a new repository instance,
+and cleanup. This does not verify a browser or agent journey.
 
 ## Temporary Render deployment
 
