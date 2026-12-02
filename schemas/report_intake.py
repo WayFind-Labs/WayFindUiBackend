@@ -39,6 +39,7 @@ class MissingChildReportV1(BaseModel):
     identifying_features: str | None = Field(default=None, max_length=1000)
     last_seen_location: str = Field(min_length=3, max_length=500)
     last_seen_at: datetime | None = None
+    last_seen_time_description: str | None = Field(default=None, max_length=255)
     last_seen_time_unknown: bool = False
     confirmation: Literal[True]
 
@@ -51,7 +52,7 @@ class MissingChildReportV1(BaseModel):
             self.child_description and self.child_description.strip()
         ):
             raise ValueError("Provide the child's name or a description")
-        if self.last_seen_at is None and not self.last_seen_time_unknown:
+        if self.last_seen_at is None and not self.last_seen_time_description and not self.last_seen_time_unknown:
             raise ValueError("Provide the last seen time or mark it unknown")
         if self.last_seen_at is not None and self.last_seen_at.tzinfo is None:
             raise ValueError("Provide the last seen time with a timezone")

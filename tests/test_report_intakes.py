@@ -34,6 +34,7 @@ REGISTRATION = {
 
 def test_report_contracts_require_confirmed_meaningful_data():
     assert MissingChildReportV1(**MISSING).last_seen_time_unknown
+    assert MissingChildReportV1(**{**MISSING, "last_seen_time_unknown": False, "last_seen_time_description": "about an hour ago"}).last_seen_time_description == "about an hour ago"
     assert AdvanceChildRegistrationV1(**REGISTRATION).child_age == 7
     for payload in (
         {**MISSING, "confirmation": False},
