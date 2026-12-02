@@ -2,6 +2,7 @@
 
 from uuid import uuid4
 import json
+import os
 
 import pytest
 
@@ -12,6 +13,8 @@ from services.child_repository import ChildRepository
 
 @pytest.mark.asyncio
 async def test_live_report_readback_and_idempotency():
+    if os.environ.get("WAYFIND_RUN_LIVE_TESTS") != "1":
+        pytest.skip("Set WAYFIND_RUN_LIVE_TESTS=1 for live Neon checks")
     settings = get_settings()
     if not settings.database_url:
         pytest.skip("DATABASE_URL is not configured")

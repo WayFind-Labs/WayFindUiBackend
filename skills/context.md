@@ -1,5 +1,19 @@
 # Shelter Backend — Architecture & Context Reference
 
+## Report-only roadmap foundation (2 December 2026)
+
+The gateway now defines private `MissingChildReportV1` and
+`AdvanceChildRegistrationV1` contracts in `schemas/report_intake.py`. The
+idempotent `002_report_only_intakes.sql` migration creates separate Neon tables
+with unique submission IDs. `POST /api/internal/intake/missing`,
+`POST /api/internal/intake/registration`, and private readback require the
+configured `X-Internal-Key`; receipts omit contact details. These are backend
+foundations only. No public missing-child or registration card has been enabled,
+and no search or matching occurs on submission. Do not enable the legacy
+in-memory guardian API to expose this work. Run `python -m db.migrate` before
+using the new endpoints. The cross-service implementation order is in the
+agent repository's `docs/POST_MVP_IMPLEMENTATION_PLAN.md`.
+
 ## Temporary Render deployment
 
 The gateway Docker image is a private Render service started by the agent

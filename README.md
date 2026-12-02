@@ -92,8 +92,10 @@ the per-session message limit. Enabled API writes are bounded before parsing;
 structured form data is also bounded. Configured Redis errors fail closed
 instead of switching session or rate-limit state to local memory. Configure
 trusted proxy headers at deployment so the caller address is accurate.
-Apply `python -m db.migrate` before starting the gateway. The migration is
-idempotent and creates the found-report table and submitted-at index. Readiness
+Apply `python -m db.migrate` before starting the gateway. The migrations are
+idempotent and create the found-report table plus private missing-child report
+and advance-registration tables. The new report-only internal endpoints require
+`X-Internal-Key`; their public journeys are still under development. Readiness
 returns 503 until the table exists. For MVP operations, the project owner is
 the sole reviewer; reports remain until the child is relocated or reunited.
 The proposed one-month recent-case search store is deferred with matching.
