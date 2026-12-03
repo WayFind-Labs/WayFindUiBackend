@@ -93,6 +93,7 @@ async def upload_private_image(
                 image_kind=image_kind, object_key=object_key,
                 encryption_version=encrypted.version, key_id=settings.media_encryption_key_id,
                 nonce=encrypted.nonce, width=encrypted.width, height=encrypted.height,
+                schedule_embedding=settings.enable_biometric_embeddings,
             )
         except Exception:
             await anyio.to_thread.run_sync(store.delete, object_key)

@@ -43,10 +43,13 @@ async def test_live_synthetic_face_vector_encryption_and_deletion():
             asset_id=asset_id, case_kind="missing", case_reference=reference,
             image_kind="face", object_key=f"synthetic-test/{asset_id}",
             encryption_version=1, key_id="synthetic-key", nonce=b"123456789012",
-            width=100, height=100,
+            width=100, height=100, schedule_embedding=True,
         )
+        job = await embeddings.claim_job()
+        assert job and job["asset_id"] == asset_id and job["attempts"] == 1
         values = [0.0] * 127 + [1.0]
         await embeddings.save(asset_id, MODEL_ID, VECTOR_FORMAT, values)
+        assert await embeddings.finish_job(asset_id, job["lease_token"], success=True)
         result = await embeddings.candidates([asset_id])
         assert len(result) == 1 and result[0]["values"] == values
         pool = await embeddings._db()
@@ -57,6 +60,10 @@ async def test_live_synthetic_face_vector_encryption_and_deletion():
             assert row and bytes(row["ciphertext"]) != bytes(128 * 4)
         await media.mark_deleted(asset_id)
         assert await embeddings.candidates([asset_id]) == []
+        async with pool.acquire() as conn:
+            assert not await conn.fetchval(
+                "SELECT EXISTS(SELECT 1 FROM private_face_embedding_jobs WHERE asset_id=$1::uuid)", asset_id,
+            )
     finally:
         pool = await reports._db()
         async with pool.acquire() as conn:

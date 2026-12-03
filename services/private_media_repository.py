@@ -44,7 +44,8 @@ class PrivateMediaRepository:
 
     async def record(self, *, asset_id: str, case_kind: str, case_reference: str,
                      image_kind: str, object_key: str, encryption_version: int,
-                     key_id: str, nonce: bytes, width: int, height: int) -> None:
+                     key_id: str, nonce: bytes, width: int, height: int,
+                     schedule_embedding: bool = False) -> None:
         pool = await self._db()
         async with pool.acquire() as conn:
             table, expected_status = {
@@ -67,6 +68,11 @@ class PrivateMediaRepository:
                     asset_id, case_kind, case_reference, image_kind, object_key,
                     encryption_version, key_id, nonce, width, height,
                 )
+                if image_kind == "face" and schedule_embedding:
+                    await conn.execute(
+                        "INSERT INTO private_face_embedding_jobs(asset_id) VALUES($1::uuid)",
+                        asset_id,
+                    )
 
     async def list_active_for_case(self, case_kind: str, case_reference: str) -> list[dict]:
         pool = await self._db()
@@ -94,6 +100,9 @@ class PrivateMediaRepository:
         pool = await self._db()
         async with pool.acquire() as conn:
             async with conn.transaction():
+                await conn.execute(
+                    "DELETE FROM private_face_embedding_jobs WHERE asset_id=$1::uuid", asset_id,
+                )
                 await conn.execute(
                     "DELETE FROM private_face_embeddings WHERE asset_id=$1::uuid", asset_id,
                 )

@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import struct
 from secrets import token_bytes
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import asyncpg
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -49,6 +49,47 @@ class FaceEmbeddingRepository:
     async def close(self) -> None:
         if self.pool is not None:
             await self.pool.close()
+
+    async def claim_job(self) -> dict | None:
+        pool = await self._db()
+        token = uuid4()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """UPDATE private_face_embedding_jobs SET
+                     lease_token=$1::uuid, leased_until=NOW()+INTERVAL '5 minutes',
+                     attempts=attempts+1, updated_at=NOW()
+                   WHERE asset_id=(
+                     SELECT j.asset_id FROM private_face_embedding_jobs j
+                     JOIN private_media_assets m ON m.asset_id=j.asset_id
+                     WHERE j.status='pending' AND j.next_attempt_at<=NOW()
+                       AND (j.leased_until IS NULL OR j.leased_until<NOW())
+                       AND m.deleted_at IS NULL
+                     ORDER BY j.created_at FOR UPDATE OF j SKIP LOCKED LIMIT 1
+                   ) RETURNING asset_id, attempts""",
+                str(token),
+            )
+        return {"asset_id": str(row["asset_id"]), "lease_token": str(token),
+                "attempts": row["attempts"]} if row else None
+
+    async def finish_job(self, asset_id: str, lease_token: str, *, success: bool,
+                         permanent: bool = False, error_code: str | None = None,
+                         attempts: int = 1) -> bool:
+        if error_code not in {None, "no_face", "model", "storage"}:
+            raise ValueError("Unsupported error code")
+        status = "done" if success else "failed" if permanent or attempts >= 5 else "pending"
+        delay_seconds = 0 if success or status == "failed" else min(3600, 30 * 2 ** (attempts - 1))
+        pool = await self._db()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """UPDATE private_face_embedding_jobs SET status=$3,
+                     lease_token=NULL, leased_until=NULL, error_code=$4,
+                     next_attempt_at=NOW()+($5::int * INTERVAL '1 second'),
+                     updated_at=NOW()
+                   WHERE asset_id=$1::uuid AND lease_token=$2::uuid
+                   RETURNING asset_id""",
+                asset_id, lease_token, status, error_code, delay_seconds,
+            )
+        return row is not None
 
     async def save(self, asset_id: str, model_id: str, vector_format: str, values: list[float]) -> None:
         if model_id != MODEL_ID or vector_format != VECTOR_FORMAT:

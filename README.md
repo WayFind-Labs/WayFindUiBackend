@@ -16,7 +16,9 @@ An active key ID and optional JSON `MEDIA_DECRYPTION_KEYS` ring allow new
 uploads to use a rotated key while old assets remain readable.
 `ENABLE_BIOMETRIC_EMBEDDINGS=false` separately gates encrypted face-vector
 storage and private candidate-limited readback. The dedicated worker key is
-required when enabled. No biometric worker is connected yet.
+required when enabled. A separate durable `services.face_embedding_worker`
+process is implemented but not deployed; it needs private S3 and model-service
+configuration for a live end-to-end test.
 
 ## Render container
 

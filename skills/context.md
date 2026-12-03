@@ -19,7 +19,10 @@ Migration 005 and `FaceEmbeddingRepository` store versioned, AES-GCM-encrypted
 face vectors separately from report data. The opt-in internal routes require a
 dedicated worker key and candidate reads are limited to 20 explicit asset IDs.
 Deleting an image deletes its vector transactionally. No worker or public match
-is connected yet.
+is deployed yet. Migration 006 and `services.face_embedding_worker` provide a
+durable lease/retry path from an encrypted face image through the isolated model
+to vector storage. Face upload creates the job with image metadata when the
+biometric flag is enabled. No public match is connected.
 
 ## Report-only roadmap foundation (2 December 2026)
 

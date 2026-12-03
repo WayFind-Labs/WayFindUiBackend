@@ -73,4 +73,12 @@ Neon storage. Readback requires an explicit list of at most 20 asset IDs and
 returns only active face vectors. Deleting a source image deletes its vector in
 the same database transaction. A synthetic Neon test verified encrypted save,
 candidate readback, and deletion. No worker currently connects model output to
-this table, and no public search or match decision uses it.
+this table in deployment, and no public search or match decision uses it.
+Migration 006 adds a durable lease/retry queue. Face uploads can create one job
+in the same metadata transaction when embedding is enabled. The separate
+`services.face_embedding_worker` process decrypts a private image in memory,
+calls the isolated face service, and writes the encrypted vector. A no-face
+response is terminal; transient model/storage failures retry with bounded
+backoff. Source image deletion removes its job and vector. A synthetic Neon
+test verified job claim, completion and cleanup; real S3-to-model execution
+has not been run.
