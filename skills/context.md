@@ -9,8 +9,10 @@ privacy acknowledgement, type/byte validation, metadata removal and AES-GCM
 encryption before a private S3-compatible put. `X-Admin-Key` authorizes image
 readback and deletion. Readback decrypts in memory with no-store headers. No
 public retrieval or biometric matching exists. Storage credentials
-and the encryption key are not configured in deployment. See
-`docs/PRIVATE_MEDIA_DESIGN.md`; automatic case-closure cleanup is still open.
+and the encryption key are not configured in deployment. Found-report closure
+blocks new uploads and purges linked objects before deleting child details.
+See `docs/PRIVATE_MEDIA_DESIGN.md`; missing-case closure and registration
+withdrawal cleanup are still open.
 
 ## Report-only roadmap foundation (2 December 2026)
 

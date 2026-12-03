@@ -3,8 +3,12 @@
 import hmac
 from typing import Literal
 
+import anyio
+
 from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel
+
+from services.private_media import S3EncryptedImageStore
 
 router = APIRouter(prefix="/admin/reports", tags=["Admin"])
 
@@ -31,6 +35,26 @@ async def close_report(
     x_admin_key: str | None = Header(default=None)
 ) -> dict:
     _require_admin(request, x_admin_key)
+    reference = case_reference.strip().upper()
+    if not await request.app.state.child_repository.begin_found_closure(reference):
+        raise HTTPException(status_code=404, detail="Report not found")
+    assets = await request.app.state.private_media_repository.list_active_for_case("found", reference)
+    if assets:
+        settings = request.app.state.settings
+        if not all((settings.media_s3_endpoint, settings.media_s3_bucket,
+                    settings.media_s3_access_key, settings.media_s3_secret_key)):
+            raise HTTPException(status_code=503, detail="Private image cleanup is unavailable")
+        try:
+            store = S3EncryptedImageStore(
+                endpoint=settings.media_s3_endpoint, bucket=settings.media_s3_bucket,
+                access_key=settings.media_s3_access_key,
+                secret_key=settings.media_s3_secret_key,
+            )
+            for asset in assets:
+                await anyio.to_thread.run_sync(store.delete, asset["object_key"])
+                await request.app.state.private_media_repository.mark_deleted(str(asset["asset_id"]))
+        except Exception as exc:
+            raise HTTPException(status_code=503, detail="Private image cleanup failed; retry closure") from exc
     if not await request.app.state.child_repository.close_found_report(case_reference, resolution.outcome):
         raise HTTPException(status_code=404, detail="Report not found")
     return {"status": resolution.outcome, "case_reference": case_reference.strip().upper()}

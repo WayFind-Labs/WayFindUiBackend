@@ -119,6 +119,20 @@ class ChildRepository:
                     )
         return deleted is not None
 
+    async def begin_found_closure(self, case_reference: str) -> bool:
+        """Block new image metadata writes before private object cleanup."""
+        pool = await self._db()
+        if pool is None:
+            raise RuntimeError("DATABASE_URL is required")
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                """UPDATE found_child_reports SET status='closing'
+                   WHERE case_reference=$1 AND status IN ('recorded','closing')
+                   RETURNING case_reference""",
+                case_reference.strip().upper(),
+            )
+        return row is not None
+
     async def search_candidates(
         self,
         criteria: ChildSearchCriteria,

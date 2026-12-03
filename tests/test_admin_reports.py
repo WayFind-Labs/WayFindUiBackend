@@ -15,6 +15,8 @@ async def test_admin_report_access_and_resolution():
         "submitted_at": "2026-11-17T00:00:00Z", "status": "recorded",
     }])
     app.state.child_repository.close_found_report = AsyncMock(return_value=True)
+    app.state.child_repository.begin_found_closure = AsyncMock(return_value=True)
+    app.state.private_media_repository.list_active_for_case = AsyncMock(return_value=[])
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         assert (await client.get("/api/admin/reports")).status_code == 403
         assert (await client.get("/api/admin/reports", headers={"X-Admin-Key": "wrong"})).status_code == 403
@@ -32,4 +34,68 @@ async def test_admin_report_access_and_resolution():
             json={"outcome": "reunited"},
         )
         assert closed.status_code == 200
+        app.state.child_repository.begin_found_closure.assert_awaited_once_with("WF-FOUND-TEST")
+        app.state.private_media_repository.list_active_for_case.assert_awaited_once_with("found", "WF-FOUND-TEST")
         app.state.child_repository.close_found_report.assert_awaited_once_with("WF-FOUND-TEST", "reunited")
+
+
+@pytest.mark.asyncio
+async def test_closure_deletes_private_images_before_child_report(monkeypatch):
+    app = create_app(Settings(
+        _env_file=None, admin_api_key="synthetic-admin-key",
+        media_s3_endpoint="https://example.invalid", media_s3_bucket="private",
+        media_s3_access_key="test", media_s3_secret_key="test",
+    ))
+    app.state.child_repository.begin_found_closure = AsyncMock(return_value=True)
+    app.state.child_repository.close_found_report = AsyncMock(return_value=True)
+    app.state.private_media_repository.list_active_for_case = AsyncMock(return_value=[
+        {"asset_id": "00000000-0000-0000-0000-000000000001", "object_key": "private-media/v1/one"},
+    ])
+    app.state.private_media_repository.mark_deleted = AsyncMock()
+    deleted = []
+
+    class FakeStore:
+        def __init__(self, **_kwargs):
+            pass
+        def delete(self, key):
+            deleted.append(key)
+
+    monkeypatch.setattr("app.routes.admin_reports.S3EncryptedImageStore", FakeStore)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.request(
+            "DELETE", "/api/admin/reports/WF-FOUND-TEST",
+            headers={"X-Admin-Key": "synthetic-admin-key"}, json={"outcome": "reunited"},
+        )
+    assert response.status_code == 200
+    assert deleted == ["private-media/v1/one"]
+    app.state.private_media_repository.mark_deleted.assert_awaited_once()
+    app.state.child_repository.close_found_report.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_closure_waits_when_private_object_cleanup_fails(monkeypatch):
+    app = create_app(Settings(
+        _env_file=None, admin_api_key="synthetic-admin-key",
+        media_s3_endpoint="https://example.invalid", media_s3_bucket="private",
+        media_s3_access_key="test", media_s3_secret_key="test",
+    ))
+    app.state.child_repository.begin_found_closure = AsyncMock(return_value=True)
+    app.state.child_repository.close_found_report = AsyncMock(return_value=True)
+    app.state.private_media_repository.list_active_for_case = AsyncMock(return_value=[
+        {"asset_id": "00000000-0000-0000-0000-000000000001", "object_key": "private-media/v1/one"},
+    ])
+
+    class FailingStore:
+        def __init__(self, **_kwargs):
+            pass
+        def delete(self, _key):
+            raise RuntimeError("storage unavailable")
+
+    monkeypatch.setattr("app.routes.admin_reports.S3EncryptedImageStore", FailingStore)
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.request(
+            "DELETE", "/api/admin/reports/WF-FOUND-TEST",
+            headers={"X-Admin-Key": "synthetic-admin-key"}, json={"outcome": "reunited"},
+        )
+    assert response.status_code == 503
+    app.state.child_repository.close_found_report.assert_not_awaited()

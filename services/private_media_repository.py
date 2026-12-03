@@ -31,7 +31,7 @@ class PrivateMediaRepository:
             if kind == "found":
                 return bool(await conn.fetchval(
                     """SELECT EXISTS(SELECT 1 FROM found_child_reports f
-                       WHERE f.case_reference=$1 AND NOT EXISTS(
+                       WHERE f.case_reference=$1 AND f.status='recorded' AND NOT EXISTS(
                          SELECT 1 FROM found_report_closures c WHERE c.case_reference=f.case_reference))""",
                     reference,
                 ))
@@ -47,14 +47,36 @@ class PrivateMediaRepository:
                      key_id: str, nonce: bytes, width: int, height: int) -> None:
         pool = await self._db()
         async with pool.acquire() as conn:
-            await conn.execute(
-                """INSERT INTO private_media_assets(
-                   asset_id, case_kind, case_reference, image_kind, object_key,
-                   encryption_version, key_id, nonce, width, height, acknowledgement_version)
-                   VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,'v1')""",
-                asset_id, case_kind, case_reference, image_kind, object_key,
-                encryption_version, key_id, nonce, width, height,
+            table, expected_status = {
+                "found": ("found_child_reports", "recorded"),
+                "missing": ("missing_child_reports", "recorded"),
+                "registration": ("advance_child_registrations", "registered_safe"),
+            }[case_kind]
+            async with conn.transaction():
+                active = await conn.fetchval(
+                    f"SELECT status=$2 FROM {table} WHERE case_reference=$1 FOR SHARE",
+                    case_reference, expected_status,
+                )
+                if not active:
+                    raise ValueError("Case is no longer accepting images")
+                await conn.execute(
+                    """INSERT INTO private_media_assets(
+                       asset_id, case_kind, case_reference, image_kind, object_key,
+                       encryption_version, key_id, nonce, width, height, acknowledgement_version)
+                       VALUES($1::uuid,$2,$3,$4,$5,$6,$7,$8,$9,$10,'v1')""",
+                    asset_id, case_kind, case_reference, image_kind, object_key,
+                    encryption_version, key_id, nonce, width, height,
+                )
+
+    async def list_active_for_case(self, case_kind: str, case_reference: str) -> list[dict]:
+        pool = await self._db()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT asset_id, object_key FROM private_media_assets
+                   WHERE case_kind=$1 AND case_reference=$2 AND deleted_at IS NULL""",
+                case_kind, case_reference,
             )
+        return [dict(row) for row in rows]
 
     async def get_active(self, asset_id: str) -> dict | None:
         pool = await self._db()
