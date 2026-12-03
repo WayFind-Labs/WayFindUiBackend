@@ -237,3 +237,7 @@ advance-registration records. Database triggers capture new submissions,
 status transitions and removals. Existing rows receive a baseline event.
 The admin-only `/api/admin/cases/{kind}/{reference}/history` route exposes
 only status and time, not report details or contact information.
+The offline `scripts.evaluate_matching` tool computes recall at k and mean
+reciprocal rank over reviewed labeled candidate pools using `triage-v1` text
+evidence. It does not tune thresholds or claim child-specific accuracy. No
+reviewed real-world evaluation set is present in the repository.

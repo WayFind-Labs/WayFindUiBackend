@@ -157,6 +157,13 @@ advance-registration cases, including closure/removal. Admin-only
 `GET /api/admin/cases/{kind}/{reference}/history` returns that sequence without
 child or reporter details. Existing active records receive a current-state
 baseline only; their earlier history is not inferred.
+For offline ranking checks, run `python -m scripts.evaluate_matching <dataset.json>
+--k 5` from this repository. The dataset is a list of groups with
+`missing_child`, `found_candidates` (each a `case_reference` and `child`), and
+`relevant_found_references` supplied by a reviewer. It reports recall at k and
+mean reciprocal rank, without exporting report contents. Synthetic tests prove
+the metric detects a missed top-ranked pair; no real reviewed dataset or
+child-specific accuracy claim exists yet.
 The child report is deleted and a non-identifying closure record remains.
 The `submission_complete` event schema accepts the committed `submitted_at`
 timestamp from the agent for the public receipt.
