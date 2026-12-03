@@ -209,3 +209,10 @@ The intake schema requires the finder's full name and a valid phone number
 before persistence. The format permits international numbers; no country is
 inferred. The sole-admin readback can access these private fields for a later
 verified handover, while public receipts expose only reference and time.
+Private candidate lookup uses the durable PostgreSQL missing and found report
+tables. It is default-off behind `ENABLE_CANDIDATE_RETRIEVAL`, requires the
+internal service key, validates an active missing report, and pages active
+found reports by submitted time and reference. It projects only child details;
+reporter/guardian contacts and advance registrations never enter the response.
+Migration 007 indexes active found report pages. This is retrieval input only,
+not a match claim or public search result.

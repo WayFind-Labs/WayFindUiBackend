@@ -28,6 +28,7 @@ class Settings(BaseSettings):
     enable_deferred_features: bool = False
     enable_private_media_uploads: bool = False
     enable_biometric_embeddings: bool = False
+    enable_candidate_retrieval: bool = False
     biometric_worker_key: str = ""
     biometric_service_url: str = ""
     biometric_api_key: str = ""

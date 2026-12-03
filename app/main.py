@@ -16,6 +16,7 @@ from app.routes.admin_reports import router as admin_reports_router
 from app.routes.admin_reports import intake_router as admin_intake_router
 from app.routes.events import router as events_router
 from app.routes.face_embeddings import router as face_embeddings_router
+from app.routes.matching_candidates import router as matching_candidates_router
 from app.routes.guardians import router as guardians_router
 from app.routes.images import router as images_router
 from app.routes.messages import router as messages_router
@@ -27,6 +28,7 @@ from services.agent_client import AgentClient
 from services.child_repository import ChildRepository
 from services.event_broker import EventBroker
 from services.face_embedding_repository import FaceEmbeddingRepository
+from services.matching_candidate_repository import MatchingCandidateRepository
 from services.guardian_repository import GuardianRepository
 from services.image_service import ImageService
 from services.private_media_repository import PrivateMediaRepository
@@ -55,6 +57,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.report_intake_repository = ReportIntakeRepository(settings.database_url)
     app.state.private_media_repository = PrivateMediaRepository(settings.database_url)
     app.state.face_embedding_repository = FaceEmbeddingRepository(settings)
+    app.state.matching_candidate_repository = MatchingCandidateRepository(settings.database_url)
     try:
         yield
     finally:
@@ -66,6 +69,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.report_intake_repository.close()
         await app.state.private_media_repository.close()
         await app.state.face_embedding_repository.close()
+        await app.state.matching_candidate_repository.close()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -77,6 +81,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.report_intake_repository = ReportIntakeRepository(settings.database_url)
     app.state.private_media_repository = PrivateMediaRepository(settings.database_url)
     app.state.face_embedding_repository = FaceEmbeddingRepository(settings)
+    app.state.matching_candidate_repository = MatchingCandidateRepository(settings.database_url)
     app.state.session_store = SessionStore(settings.redis_url)
     app.state.rate_limiter = RateLimiter(
         redis_url=settings.redis_url,
@@ -113,6 +118,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         api_router.include_router(private_media_router)
     if settings.enable_biometric_embeddings:
         api_router.include_router(face_embeddings_router)
+    if settings.enable_candidate_retrieval:
+        api_router.include_router(matching_candidates_router)
     api_router.include_router(admin_reports_router)
     api_router.include_router(admin_intake_router)
     api_router.include_router(events_router)

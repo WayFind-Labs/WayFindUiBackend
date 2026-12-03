@@ -1,0 +1,98 @@
+"""The private lookup is durable, paged, and never returns reporter details."""
+
+from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from app.config import Settings
+from app.main import create_app
+from services.matching_candidate_repository import MatchingCandidateRepository
+
+
+class _Context:
+    def __init__(self, value=None):
+        self.value = value
+
+    async def __aenter__(self):
+        return self.value
+
+    async def __aexit__(self, *_):
+        return False
+
+
+class _Connection:
+    def __init__(self, missing=True):
+        self.missing = missing
+        self.queries = []
+        self.now = datetime.now(UTC)
+
+    def transaction(self, **kwargs):
+        assert kwargs == {"isolation": "repeatable_read", "readonly": True}
+        return _Context()
+
+    async def fetchrow(self, query, *args):
+        self.queries.append(query)
+        return {
+            "case_reference": "WF-MISSING-TEST",
+            "payload": {"child_name": "Synthetic Child", "reporter_phone": "SECRET"},
+        } if self.missing else None
+
+    async def fetch(self, query, *args):
+        self.queries.append(query)
+        assert args[-1] == 2  # limit + one for cursor detection
+        return [
+            {"case_reference": "WF-FOUND-NEW", "submitted_at": self.now,
+             "payload": {"found_location": "Synthetic park", "reporter_contact": "SECRET"}},
+            {"case_reference": "WF-FOUND-OLD", "submitted_at": self.now - timedelta(seconds=1),
+             "payload": {"found_location": "Synthetic street", "reporter_contact": "SECRET"}},
+        ]
+
+
+class _Pool:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def acquire(self):
+        return _Context(self.conn)
+
+
+@pytest.mark.asyncio
+async def test_candidate_repository_limits_private_fields_and_uses_active_tables():
+    conn = _Connection()
+    repo = MatchingCandidateRepository("synthetic")
+    repo.pool = _Pool(conn)
+    page = await repo.page_for_missing("wf-missing-test", limit=1)
+    assert page["missing_child"]["child_name"] == "Synthetic Child"
+    assert len(page["found_candidates"]) == 1
+    assert page["next_cursor"]["case_reference"] == "WF-FOUND-NEW"
+    assert "SECRET" not in str(page)
+    assert "advance_child_registrations" not in str(conn.queries)
+    assert all("status='recorded'" in query for query in conn.queries)
+    conn.missing = False
+    assert await repo.page_for_missing("wf-missing-test") is None
+
+
+@pytest.mark.asyncio
+async def test_candidate_route_is_flagged_and_private():
+    disabled = create_app(Settings(_env_file=None, shelter_backend_api_key="synthetic-key"))
+    enabled = create_app(Settings(
+        _env_file=None, shelter_backend_api_key="synthetic-key",
+        enable_candidate_retrieval=True,
+    ))
+    enabled.state.matching_candidate_repository.page_for_missing = AsyncMock(return_value={
+        "missing_reference": "WF-MISSING-TEST", "missing_child": {},
+        "found_candidates": [], "next_cursor": None,
+    })
+    path = "/api/internal/matching/missing/WF-MISSING-TEST/found-candidates"
+    async with AsyncClient(transport=ASGITransport(app=disabled), base_url="http://test") as client:
+        assert (await client.get(path)).status_code == 404
+    async with AsyncClient(transport=ASGITransport(app=enabled), base_url="http://test") as client:
+        assert (await client.get(path)).status_code == 403
+        headers = {"X-Internal-Key": "synthetic-key"}
+        assert (await client.get(path, headers=headers)).status_code == 200
+        assert (await client.get(path, headers=headers, params={"after_reference": "WF-FOUND-X"})).status_code == 422
+        assert (await client.get(path, headers=headers, params={"limit": 101})).status_code == 422
+        enabled.state.matching_candidate_repository.page_for_missing.return_value = None
+        assert (await client.get(path, headers=headers)).status_code == 404

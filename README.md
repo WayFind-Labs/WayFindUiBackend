@@ -119,6 +119,13 @@ and advance-registration tables. The new report-only internal endpoints require
 returns 503 until the table exists. For MVP operations, the project owner is
 the sole reviewer; reports remain until the child is relocated or reunited.
 The proposed one-month recent-case search store is deferred with matching.
+Private candidate retrieval now reads active missing and found reports from
+PostgreSQL through `GET /api/internal/matching/missing/{reference}/found-candidates`.
+It requires `X-Internal-Key` and `ENABLE_CANDIDATE_RETRIEVAL=true`; the default
+is off. Pages use a stable timestamp/reference cursor and return only child
+descriptors, never reporter contacts. Advance registrations are excluded until
+an authorized missing report exists. Migration 007 adds the active-page index.
+The legacy public in-memory search route remains disabled.
 Set a private `ADMIN_API_KEY` for the sole MVP reviewer. `GET /api/admin/reports`
 requires `X-Admin-Key` and returns stored reports. To close a case after
 relocation or reunification, send `DELETE /api/admin/reports/{reference}` with
