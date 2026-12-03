@@ -63,6 +63,9 @@ def test_s3_store_requires_private_configuration_and_writes_ciphertext(monkeypat
             calls.append(kwargs)
         def delete_object(self, **kwargs):
             calls.append(kwargs)
+        def get_object(self, **kwargs):
+            calls.append(kwargs)
+            return {"Body": BytesIO(b"ciphertext")}
     monkeypatch.setattr("boto3.client", lambda *_args, **_kwargs: FakeClient())
     store = S3EncryptedImageStore(endpoint="https://example.invalid", bucket="private", access_key="a", secret_key="s")
     asset = EncryptedImage(b"ciphertext", b"nonce", 1, 100, 80)
@@ -72,3 +75,4 @@ def test_s3_store_requires_private_configuration_and_writes_ciphertext(monkeypat
     assert "ACL" not in calls[0]
     store.delete("assets/one")
     assert calls[1] == {"Bucket": "private", "Key": "assets/one"}
+    assert store.get("assets/one") == b"ciphertext"

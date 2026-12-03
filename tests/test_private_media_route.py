@@ -10,7 +10,8 @@ from PIL import Image
 
 from app.config import Settings
 from app.main import create_app
-from app.routes.private_media import delete_private_image, upload_private_image
+from app.routes.private_media import delete_private_image, read_private_image, upload_private_image
+from services.private_media import encrypt_image
 
 
 KEY = b64encode(bytes(range(32))).decode("ascii")
@@ -164,3 +165,32 @@ async def test_admin_can_delete_encrypted_object_without_public_access(monkeypat
     assert result == {"status": "deleted"}
     assert calls == ["private-media/v1/one"]
     state.private_media_repository.mark_deleted.assert_awaited_once_with(asset_id)
+
+
+@pytest.mark.asyncio
+async def test_admin_readback_decrypts_in_memory_and_disables_caching(monkeypatch):
+    request, state = request_state()
+    state.settings.admin_api_key = "synthetic-admin-key"
+    asset_id = "00000000-0000-0000-0000-000000000002"
+    encrypted = encrypt_image(photo(), KEY, asset_id)
+    state.private_media_repository.get_active.return_value = {
+        "object_key": "private-media/v1/two", "key_id": "test-key",
+        "nonce": encrypted.nonce, "encryption_version": encrypted.version,
+        "width": encrypted.width, "height": encrypted.height,
+    }
+
+    class FakeStore:
+        def __init__(self, **_kwargs):
+            pass
+        def get(self, _key):
+            return encrypted.ciphertext
+
+    monkeypatch.setattr("app.routes.private_media.S3EncryptedImageStore", FakeStore)
+    with pytest.raises(HTTPException) as unauthorized:
+        await read_private_image(asset_id, request, x_admin_key=None)
+    assert unauthorized.value.status_code == 403
+    response = await read_private_image(asset_id, request, x_admin_key="synthetic-admin-key")
+    assert response.media_type == "image/jpeg"
+    assert response.headers["cache-control"] == "no-store"
+    with Image.open(BytesIO(response.body)) as normalized:
+        assert normalized.size == (100, 100)

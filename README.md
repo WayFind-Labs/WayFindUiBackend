@@ -5,7 +5,8 @@
 `ENABLE_PRIVATE_MEDIA_UPLOADS=false` keeps the new report-bound face/finger
 image route unavailable. When explicitly enabled with a private S3-compatible
 bucket and encryption key, it strips image metadata, encrypts bytes before
-object storage, and stores only private metadata in Neon. See
+object storage, and stores only private metadata in Neon. Admin-key readback
+decrypts in memory with caching disabled. See
 [`docs/PRIVATE_MEDIA_DESIGN.md`](docs/PRIVATE_MEDIA_DESIGN.md) for the required
 acknowledgement, access and deletion boundaries. There is no public UI or
 biometric matching yet; the old deferred image stub remains separate.

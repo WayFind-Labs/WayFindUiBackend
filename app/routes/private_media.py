@@ -8,11 +8,15 @@ import hmac
 
 import anyio
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 from app.routes.messages import get_current_session
 from services.agent_client import AgentClientError
-from services.private_media import PrivateMediaError, S3EncryptedImageStore, decode_key, encrypt_image
+from services.private_media import (
+    EncryptedImage, PrivateMediaError, S3EncryptedImageStore,
+    decode_key, decrypt_image, encrypt_image,
+)
 
 router = APIRouter(tags=["Private media"])
 
@@ -127,3 +131,41 @@ async def delete_private_image(
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Could not delete the private image") from exc
     return {"status": "deleted"}
+
+
+@router.get("/admin/private-media/{asset_id}")
+async def read_private_image(
+    asset_id: str, request: Request, x_admin_key: str | None = Header(default=None),
+) -> Response:
+    settings = request.app.state.settings
+    if not settings.admin_api_key or not x_admin_key or not hmac.compare_digest(settings.admin_api_key, x_admin_key):
+        raise HTTPException(status_code=403, detail="Admin authorization required")
+    try:
+        from uuid import UUID
+        UUID(asset_id)
+    except ValueError as exc:
+        raise HTTPException(status_code=404, detail="Image not found") from exc
+    asset = await request.app.state.private_media_repository.get_active(asset_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail="Image not found")
+    if asset["key_id"] != settings.media_encryption_key_id:
+        raise HTTPException(status_code=503, detail="Image encryption key is unavailable")
+    try:
+        store = S3EncryptedImageStore(
+            endpoint=settings.media_s3_endpoint, bucket=settings.media_s3_bucket,
+            access_key=settings.media_s3_access_key,
+            secret_key=settings.media_s3_secret_key,
+        )
+        ciphertext = await anyio.to_thread.run_sync(store.get, asset["object_key"])
+        image = EncryptedImage(
+            ciphertext=ciphertext, nonce=bytes(asset["nonce"]),
+            version=asset["encryption_version"], width=asset["width"],
+            height=asset["height"],
+        )
+        plaintext = decrypt_image(image, settings.media_encryption_key, asset_id)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Could not read the private image") from exc
+    return Response(
+        content=plaintext, media_type="image/jpeg",
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )

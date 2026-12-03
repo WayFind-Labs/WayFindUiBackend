@@ -7,7 +7,8 @@
 requires the current session's committed report snapshot, live case, explicit
 privacy acknowledgement, type/byte validation, metadata removal and AES-GCM
 encryption before a private S3-compatible put. `X-Admin-Key` authorizes image
-deletion. No public retrieval or biometric matching exists. Storage credentials
+readback and deletion. Readback decrypts in memory with no-store headers. No
+public retrieval or biometric matching exists. Storage credentials
 and the encryption key are not configured in deployment. See
 `docs/PRIVATE_MEDIA_DESIGN.md`; automatic case-closure cleanup is still open.
 

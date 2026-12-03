@@ -104,3 +104,11 @@ class S3EncryptedImageStore:
 
     def delete(self, object_key: str) -> None:
         self._client.delete_object(Bucket=self._bucket, Key=object_key)
+
+    def get(self, object_key: str) -> bytes:
+        response = self._client.get_object(Bucket=self._bucket, Key=object_key)
+        body = response["Body"]
+        try:
+            return body.read()
+        finally:
+            body.close()

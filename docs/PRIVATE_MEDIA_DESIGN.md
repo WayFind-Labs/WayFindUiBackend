@@ -18,7 +18,8 @@ false. Do not enable it until a private S3-compatible bucket, credentials,
   for child-safety case work. It must not imply guardianship was verified or
   that a finger photo is a usable fingerprint scan. No matching is active.
 - The session bearer token gives temporary write access to that session's
-  committed case. The sole admin key is required for the deletion endpoint.
+  committed case. The sole admin key is required for private readback and
+  deletion. Readback decrypts in memory and returns `Cache-Control: no-store`.
   There is no public image listing, retrieval, or object URL.
 
 ## Processing and storage
