@@ -78,6 +78,7 @@ async def test_live_active_candidate_page_excludes_closed_and_registrations():
         async with pool.acquire() as conn:
             await conn.execute("UPDATE missing_child_reports SET status='closing' WHERE case_reference=$1", missing_ref)
         assert await repo.page_for_missing(missing_ref) is None
+        assert await repo.decide(missing_ref, found_refs[1], "triage-v1", "potential") is None
     finally:
         if pool is not None:
             async with pool.acquire() as conn:

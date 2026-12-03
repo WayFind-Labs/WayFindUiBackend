@@ -35,3 +35,22 @@ def test_face_similarity_is_uncalibrated_and_never_identity_decision():
     assert result["face_cosine"] == 0.93
     assert result["support_points"] == 0
     assert result["calibrated_probability"] is None
+
+
+def test_generic_overlap_cannot_create_a_false_positive_identity_claim():
+    result = score_evidence(
+        {"age": 9, "clothing": "blue jeans"},
+        {"approx_age": {"exact": 9}, "clothing": ["blue jeans"]},
+    )
+    assert result["support_points"] > 0
+    assert result["decision"] == "human_review_required"
+    assert result["calibrated_probability"] is None
+
+
+def test_missing_details_do_not_make_a_false_negative_decision():
+    result = score_evidence(
+        {"age": None, "clothing": None, "last_seen_at": None},
+        {"approx_age": {"exact": 9}, "clothing": ["blue jeans"]},
+    )
+    assert result["support_points"] == result["conflict_points"] == 0
+    assert result["decision"] == "human_review_required"
