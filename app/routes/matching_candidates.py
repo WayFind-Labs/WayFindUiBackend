@@ -4,9 +4,20 @@ import hmac
 from datetime import datetime
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
+from pydantic import BaseModel, Field
 
 
 router = APIRouter(prefix="/internal/matching", tags=["Internal"])
+
+
+class EvaluationRequest(BaseModel):
+    found_references: list[str] = Field(min_length=1, max_length=20)
+
+
+def _require_internal(request: Request, key: str | None) -> None:
+    expected = request.app.state.settings.shelter_backend_api_key
+    if not expected or expected == "changeme-dev-secret" or not key or not hmac.compare_digest(key, expected):
+        raise HTTPException(status_code=403, detail="Internal service authorization required")
 
 
 @router.get("/missing/{reference}/found-candidates")
@@ -17,9 +28,7 @@ async def found_candidates(
     after_submitted_at: datetime | None = None,
     after_reference: str | None = None,
 ) -> dict:
-    key = request.app.state.settings.shelter_backend_api_key
-    if not key or key == "changeme-dev-secret" or not x_internal_key or not hmac.compare_digest(x_internal_key, key):
-        raise HTTPException(status_code=403, detail="Internal service authorization required")
+    _require_internal(request, x_internal_key)
     if (after_submitted_at is None) != (after_reference is None):
         raise HTTPException(status_code=422, detail="Both cursor fields are required")
     if after_submitted_at is not None and after_submitted_at.tzinfo is None:
@@ -31,3 +40,22 @@ async def found_candidates(
     if result is None:
         raise HTTPException(status_code=404, detail="Active missing report not found")
     return result
+
+
+@router.post("/missing/{reference}/evaluate")
+async def evaluate_candidates(
+    reference: str, body: EvaluationRequest, request: Request,
+    x_internal_key: str | None = Header(default=None),
+) -> dict:
+    _require_internal(request, x_internal_key)
+    face_repository = (request.app.state.face_embedding_repository
+                       if request.app.state.settings.enable_biometric_embeddings else None)
+    try:
+        results = await request.app.state.matching_candidate_repository.evaluate(
+            reference, body.found_references, face_repository=face_repository,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if results is None:
+        raise HTTPException(status_code=404, detail="Active missing report not found")
+    return {"missing_reference": reference.strip().upper(), "evaluations": results}

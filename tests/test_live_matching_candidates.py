@@ -52,6 +52,17 @@ async def test_live_active_candidate_page_excludes_closed_and_registrations():
         )
         assert second["found_candidates"][0]["case_reference"] == found_refs[1]
         assert found_refs[2] not in str(first) + str(second)
+        evaluations = await repo.evaluate(missing_ref, found_refs[:2])
+        assert len(evaluations) == 2
+        assert all(item["evidence"]["calibrated_probability"] is None for item in evaluations)
+        assert "SECRET" not in str(evaluations)
+        async with pool.acquire() as conn:
+            persisted = await conn.fetchval(
+                "SELECT COUNT(*) FROM private_match_evaluations WHERE missing_reference=$1", missing_ref,
+            )
+        assert persisted == 2
+        with pytest.raises(ValueError):
+            await repo.evaluate(missing_ref, [found_refs[2]])
         async with pool.acquire() as conn:
             await conn.execute("UPDATE missing_child_reports SET status='closing' WHERE case_reference=$1", missing_ref)
         assert await repo.page_for_missing(missing_ref) is None

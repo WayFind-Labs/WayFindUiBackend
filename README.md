@@ -126,6 +126,14 @@ is off. Pages use a stable timestamp/reference cursor and return only child
 descriptors, never reporter contacts. Advance registrations are excluded until
 an authorized missing report exists. Migration 007 adds the active-page index.
 The legacy public in-memory search route remains disabled.
+`POST /api/internal/matching/missing/{reference}/evaluate` evaluates 1–20
+explicit active found references with deterministic age, clothing, identifying
+feature, place and time signals. It stores contact-free evidence in migration
+008 with `pending` human review. Absent attributes contribute zero support and
+zero conflict. If the biometric embedding flag is enabled, only the selected
+pair's available face vectors are compared; raw cosine is labeled uncalibrated,
+never an identity decision or confidence percentage. The route is private and
+off by default with candidate retrieval. Closure cascades delete evaluations.
 Set a private `ADMIN_API_KEY` for the sole MVP reviewer. `GET /api/admin/reports`
 requires `X-Admin-Key` and returns stored reports. To close a case after
 relocation or reunification, send `DELETE /api/admin/reports/{reference}` with

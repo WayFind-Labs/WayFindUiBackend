@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -29,7 +30,7 @@ class _Connection:
         self.now = datetime.now(UTC)
 
     def transaction(self, **kwargs):
-        assert kwargs == {"isolation": "repeatable_read", "readonly": True}
+        assert kwargs in ({"isolation": "repeatable_read", "readonly": True}, {})
         return _Context()
 
     async def fetchrow(self, query, *args):
@@ -96,3 +97,57 @@ async def test_candidate_route_is_flagged_and_private():
         assert (await client.get(path, headers=headers, params={"limit": 101})).status_code == 422
         enabled.state.matching_candidate_repository.page_for_missing.return_value = None
         assert (await client.get(path, headers=headers)).status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_evaluation_route_requires_key_and_returns_only_evidence():
+    app = create_app(Settings(_env_file=None, shelter_backend_api_key="synthetic-key",
+                              enable_candidate_retrieval=True))
+    app.state.matching_candidate_repository.evaluate = AsyncMock(return_value=[{
+        "found_reference": "WF-FOUND-TEST", "evidence": {"support_points": 0,
+        "calibrated_probability": None}, "evaluated_at": datetime.now(UTC).isoformat(),
+    }])
+    path = "/api/internal/matching/missing/WF-MISSING-TEST/evaluate"
+    body = {"found_references": ["WF-FOUND-TEST"]}
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.post(path, json=body)).status_code == 403
+        response = await client.post(path, json=body, headers={"X-Internal-Key": "synthetic-key"})
+        assert response.status_code == 200
+        assert "reporter" not in response.text
+
+
+@pytest.mark.asyncio
+async def test_evaluation_limits_face_comparison_to_selected_active_pair():
+    missing_asset, found_asset = uuid4(), uuid4()
+    class Connection(_Connection):
+        async def fetchrow(self, query, *args):
+            self.queries.append(query)
+            if "INSERT INTO private_match_evaluations" in query:
+                return {"evaluated_at": self.now}
+            return {"payload": {"age": 9, "reporter_phone": "SECRET"}}
+
+        async def fetch(self, query, *args):
+            self.queries.append(query)
+            if "FROM private_media_assets" in query:
+                return [
+                    {"asset_id": missing_asset, "case_kind": "missing", "case_reference": "WF-MISSING-TEST"},
+                    {"asset_id": found_asset, "case_kind": "found", "case_reference": "WF-FOUND-TEST"},
+                ]
+            return [{"case_reference": "WF-FOUND-TEST", "payload": {
+                "approx_age": {"exact": 9}, "reporter_contact": "SECRET"}}]
+
+    repo = MatchingCandidateRepository("synthetic")
+    conn = Connection()
+    repo.pool = _Pool(conn)
+    vector = [1.0] + [0.0] * 127
+    face_repo = type("FaceRepository", (), {})()
+    face_repo.candidates = AsyncMock(return_value=[
+        {"asset_id": str(asset), "values": vector} for asset in (missing_asset, found_asset)
+    ])
+    result = await repo.evaluate("WF-MISSING-TEST", ["WF-FOUND-TEST"], face_repository=face_repo)
+    assert result[0]["evidence"]["face_cosine"] == 1.0
+    assert result[0]["evidence"]["decision"] == "human_review_required"
+    assert "SECRET" not in str(result)
+    face_repo.candidates.assert_awaited_once()
+    assert len(face_repo.candidates.await_args.args[0]) == 2
+    assert "status='recorded'" in str(conn.queries)

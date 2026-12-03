@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
+from math import isfinite
 
 import asyncpg
+
+from services.matching_evidence import score_evidence
 
 
 MISSING_FIELDS = (
@@ -82,3 +85,88 @@ class MatchingCandidateRepository:
                 "case_reference": last["case_reference"],
             } if last else None,
         }
+
+    async def evaluate(
+        self, reference: str, found_references: list[str], *, face_repository=None,
+    ) -> list[dict] | None:
+        found_references = [value.strip().upper() for value in found_references]
+        if (not 1 <= len(found_references) <= 20 or len(set(found_references)) != len(found_references)
+                or any(not value.startswith("WF-FOUND-") or len(value) > 64 for value in found_references)):
+            raise ValueError("Provide 1 to 20 distinct found references")
+        reference = reference.strip().upper()
+        pool = await self._db()
+        async with pool.acquire() as conn:
+            missing = await conn.fetchrow(
+                "SELECT payload FROM missing_child_reports WHERE case_reference=$1 AND status='recorded'",
+                reference,
+            )
+            if missing is None:
+                return None
+            found_rows = await conn.fetch(
+                """SELECT case_reference, payload FROM found_child_reports
+                   WHERE case_reference=ANY($1::text[]) AND status='recorded'""",
+                found_references,
+            )
+            if len(found_rows) != len(found_references):
+                raise ValueError("Every found reference must identify an active report")
+            face_assets = []
+            if face_repository is not None:
+                face_assets = await conn.fetch(
+                    """SELECT DISTINCT ON (case_kind, case_reference)
+                              asset_id, case_kind, case_reference
+                       FROM private_media_assets
+                       WHERE deleted_at IS NULL AND image_kind='face'
+                         AND ((case_kind='missing' AND case_reference=$1)
+                          OR (case_kind='found' AND case_reference=ANY($2::text[])))
+                       ORDER BY case_kind, case_reference, recorded_at DESC""",
+                    reference, found_references,
+                )
+        vectors = {}
+        if face_repository is not None and face_assets:
+            asset_ids = [str(row["asset_id"]) for row in face_assets]
+            stored = []
+            for start in range(0, len(asset_ids), 20):
+                stored.extend(await face_repository.candidates(asset_ids[start:start + 20]))
+            by_asset = {row["asset_id"]: row["values"] for row in stored}
+            vectors = {(row["case_kind"], row["case_reference"]): by_asset[str(row["asset_id"])]
+                       for row in face_assets if str(row["asset_id"]) in by_asset}
+        missing_payload = _project(missing["payload"], MISSING_FIELDS)
+        found_by_ref = {row["case_reference"]: row for row in found_rows}
+        evaluations = []
+        for found_reference in found_references:
+            missing_vector = vectors.get(("missing", reference))
+            found_vector = vectors.get(("found", found_reference))
+            cosine = None
+            if missing_vector and found_vector:
+                cosine = sum(a * b for a, b in zip(missing_vector, found_vector))
+                if not isfinite(cosine):
+                    raise ValueError("Invalid face vector comparison")
+                cosine = max(-1.0, min(1.0, cosine))
+            evidence = score_evidence(
+                missing_payload, _project(found_by_ref[found_reference]["payload"], FOUND_FIELDS),
+                face_cosine=cosine,
+            )
+            evaluations.append((found_reference, evidence))
+        results = []
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                for found_reference, evidence in evaluations:
+                    row = await conn.fetchrow(
+                    """INSERT INTO private_match_evaluations(
+                           missing_reference, found_reference, evidence_version, evidence)
+                       SELECT $1, $2, $3, $4::jsonb
+                       WHERE EXISTS(SELECT 1 FROM missing_child_reports
+                                    WHERE case_reference=$1 AND status='recorded')
+                         AND EXISTS(SELECT 1 FROM found_child_reports
+                                    WHERE case_reference=$2 AND status='recorded')
+                       ON CONFLICT (missing_reference, found_reference, evidence_version)
+                       DO UPDATE SET evidence=EXCLUDED.evidence, evaluated_at=NOW()
+                       WHERE private_match_evaluations.review_status='pending'
+                       RETURNING evaluated_at""",
+                        reference, found_reference, evidence["evidence_version"], json.dumps(evidence),
+                    )
+                    if row is None:
+                        raise ValueError("A report closed or was reviewed during evaluation")
+                    results.append({"found_reference": found_reference, "evidence": evidence,
+                                    "evaluated_at": row["evaluated_at"].isoformat()})
+        return results

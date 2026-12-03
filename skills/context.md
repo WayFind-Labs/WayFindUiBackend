@@ -216,3 +216,10 @@ found reports by submitted time and reference. It projects only child details;
 reporter/guardian contacts and advance registrations never enter the response.
 Migration 007 indexes active found report pages. This is retrieval input only,
 not a match claim or public search result.
+The internal evaluation endpoint accepts at most 20 distinct active found
+references for one active missing report. `triage-v1` scores age, clothing,
+identifying features, location and time as separate support/conflict/unavailable
+signals; unknown values add no confidence. Optional same-model face vectors are
+compared only for shortlisted cases and surfaced as uncalibrated cosine. No
+automatic identity or handover decision is made. Migration 008 stores only
+contact-free evidence and pending review state, deleting it with case closure.

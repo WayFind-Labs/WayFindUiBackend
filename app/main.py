@@ -199,6 +199,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "SELECT to_regclass('public.private_face_embedding_jobs') IS NOT NULL", timeout=3,
                 ):
                     raise RuntimeError("Face embedding jobs migration is missing")
+                if settings.enable_candidate_retrieval and not await connection.fetchval(
+                    "SELECT to_regclass('public.private_match_evaluations') IS NOT NULL", timeout=3,
+                ):
+                    raise RuntimeError("Private match evidence migration is missing")
             finally:
                 await connection.close()
             async with httpx.AsyncClient(timeout=3) as client:
