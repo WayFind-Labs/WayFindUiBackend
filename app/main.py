@@ -15,6 +15,7 @@ from app.routes.children import found_router
 from app.routes.admin_reports import router as admin_reports_router
 from app.routes.admin_reports import intake_router as admin_intake_router
 from app.routes.admin_reports import matches_router as admin_matches_router
+from app.routes.admin_reports import history_router as admin_history_router
 from app.routes.events import router as events_router
 from app.routes.face_embeddings import router as face_embeddings_router
 from app.routes.matching_candidates import router as matching_candidates_router
@@ -123,6 +124,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         api_router.include_router(matching_candidates_router)
     api_router.include_router(admin_reports_router)
     api_router.include_router(admin_intake_router)
+    api_router.include_router(admin_history_router)
     if settings.enable_candidate_retrieval:
         api_router.include_router(admin_matches_router)
     api_router.include_router(events_router)
@@ -206,6 +208,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "SELECT to_regclass('public.private_match_evaluations') IS NOT NULL", timeout=3,
                 ):
                     raise RuntimeError("Private match evidence migration is missing")
+                if not await connection.fetchval(
+                    "SELECT to_regclass('public.case_status_events') IS NOT NULL", timeout=3,
+                ):
+                    raise RuntimeError("Case status history migration is missing")
             finally:
                 await connection.close()
             async with httpx.AsyncClient(timeout=3) as client:

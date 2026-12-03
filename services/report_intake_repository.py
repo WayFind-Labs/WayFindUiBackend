@@ -106,6 +106,19 @@ class ReportIntakeRepository:
                  "submitted_at": row["submitted_at"].isoformat(),
                  "status": row["status"]} for row in rows]
 
+    async def status_history(self, kind: str, reference: str) -> list[dict]:
+        if kind not in {"found", "missing", "registration"}:
+            raise ValueError("Unknown case kind")
+        pool = await self._db()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT status, occurred_at FROM case_status_events
+                   WHERE case_kind=$1 AND case_reference=$2 ORDER BY event_id""",
+                kind, reference.strip().upper(),
+            )
+        return [{"status": row["status"], "occurred_at": row["occurred_at"].isoformat()}
+                for row in rows]
+
     async def begin_closure(self, kind: str, reference: str) -> bool:
         table = {"missing": "missing_child_reports", "registration": "advance_child_registrations"}.get(kind)
         if table is None:

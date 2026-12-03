@@ -71,6 +71,7 @@ async def test_live_synthetic_face_vector_encryption_and_deletion():
             await conn.execute("DELETE FROM private_media_assets WHERE asset_id=$1::uuid", asset_id)
             if reference:
                 await conn.execute("DELETE FROM missing_child_reports WHERE case_reference=$1", reference)
+                await conn.execute("DELETE FROM case_status_events WHERE case_kind='missing' AND case_reference=$1", reference)
         await reports.close()
         await media.close()
         await embeddings.close()

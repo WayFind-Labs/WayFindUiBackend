@@ -232,3 +232,8 @@ The sole admin can list active missing-child and advance-registration intakes
 by reference and timestamp, then read a selected private record through
 `/api/admin/intake/{kind}/{reference}` with `ADMIN_API_KEY`. The list excludes
 reporter contact; detail is private. There is no public intake search.
+Migration 010 adds a non-identifying status event stream for found, missing and
+advance-registration records. Database triggers capture new submissions,
+status transitions and removals. Existing rows receive a baseline event.
+The admin-only `/api/admin/cases/{kind}/{reference}/history` route exposes
+only status and time, not report details or contact information.

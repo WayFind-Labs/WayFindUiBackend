@@ -32,6 +32,21 @@ async def test_admin_can_list_and_read_report_only_intakes():
 
 
 @pytest.mark.asyncio
+async def test_admin_only_case_history_contains_status_not_child_details():
+    app = create_app(Settings(_env_file=None, admin_api_key="synthetic-admin-key"))
+    app.state.report_intake_repository.status_history = AsyncMock(return_value=[{
+        "status": "recorded", "occurred_at": "2026-12-04T00:00:00+00:00",
+    }])
+    path = "/api/admin/cases/missing/WF-MISSING-TEST/history"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.get(path)).status_code == 403
+        response = await client.get(path, headers={"X-Admin-Key": "synthetic-admin-key"})
+        assert response.status_code == 200
+        assert response.json()["events"][0]["status"] == "recorded"
+        assert "phone" not in response.text
+
+
+@pytest.mark.asyncio
 async def test_admin_report_access_and_resolution():
     app = create_app(Settings(admin_api_key="private-test-admin-key"))
     app.state.child_repository.list_found_reports = AsyncMock(return_value=[{

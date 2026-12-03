@@ -65,5 +65,9 @@ async def test_live_report_readback_and_idempotency():
                     await conn.execute(
                         "DELETE FROM found_report_closures WHERE case_reference=$1", first.case_reference
                     )
+                    await conn.execute(
+                        "DELETE FROM case_status_events WHERE case_kind='found' AND case_reference=$1",
+                        first.case_reference,
+                    )
         await repo.close()
         await second_repo.close()

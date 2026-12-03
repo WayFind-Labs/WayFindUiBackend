@@ -13,6 +13,7 @@ from services.private_media import S3EncryptedImageStore
 router = APIRouter(prefix="/admin/reports", tags=["Admin"])
 intake_router = APIRouter(prefix="/admin/intake", tags=["Admin"])
 matches_router = APIRouter(prefix="/admin/matches", tags=["Admin"])
+history_router = APIRouter(prefix="/admin/cases", tags=["Admin"])
 
 
 class Resolution(BaseModel):
@@ -114,6 +115,19 @@ async def read_report_only_intake(
     if report is None:
         raise HTTPException(status_code=404, detail="Report not found")
     return report
+
+
+@history_router.get("/{kind}/{case_reference}/history")
+async def case_history(
+    kind: Literal["found", "missing", "registration"], case_reference: str,
+    request: Request, x_admin_key: str | None = Header(default=None),
+) -> dict:
+    _require_admin(request, x_admin_key)
+    events = await request.app.state.report_intake_repository.status_history(kind, case_reference)
+    if not events:
+        raise HTTPException(status_code=404, detail="Case history not found")
+    return {"case_kind": kind, "case_reference": case_reference.strip().upper(),
+            "events": events}
 
 
 @matches_router.get("")

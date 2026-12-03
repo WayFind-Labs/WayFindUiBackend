@@ -79,9 +79,21 @@ async def test_live_active_candidate_page_excludes_closed_and_registrations():
             await conn.execute("UPDATE missing_child_reports SET status='closing' WHERE case_reference=$1", missing_ref)
         assert await repo.page_for_missing(missing_ref) is None
         assert await repo.decide(missing_ref, found_refs[1], "triage-v1", "potential") is None
+        from services.report_intake_repository import ReportIntakeRepository
+        history_repo = ReportIntakeRepository(database_url)
+        try:
+            history = await history_repo.status_history("missing", missing_ref)
+            assert [entry["status"] for entry in history] == ["recorded", "closing"]
+        finally:
+            await history_repo.close()
     finally:
         if pool is not None:
             async with pool.acquire() as conn:
                 await conn.execute("DELETE FROM found_child_reports WHERE case_reference=ANY($1::text[])", found_refs)
                 await conn.execute("DELETE FROM missing_child_reports WHERE case_reference=$1", missing_ref)
+                await conn.execute(
+                    "DELETE FROM case_status_events WHERE (case_kind='missing' AND case_reference=$1)"
+                    " OR (case_kind='found' AND case_reference=ANY($2::text[]))",
+                    missing_ref, found_refs,
+                )
         await repo.close()

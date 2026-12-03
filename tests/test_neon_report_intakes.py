@@ -23,6 +23,7 @@ async def test_live_neon_report_only_intakes_survive_new_repository():
     unique = uuid4().hex
     missing_id = f"synthetic-missing-{unique}"
     registration_id = f"synthetic-registration-{unique}"
+    missing_receipt = registration_receipt = None
     try:
         missing = MissingChildReportV1(
             submission_id=missing_id,
@@ -62,6 +63,9 @@ async def test_live_neon_report_only_intakes_survive_new_repository():
         async with pool.acquire() as conn:
             await conn.execute("DELETE FROM missing_child_reports WHERE submission_id=$1", missing_id)
             await conn.execute("DELETE FROM advance_child_registrations WHERE submission_id=$1", registration_id)
+            await conn.execute("DELETE FROM case_status_events WHERE case_reference=ANY($1::text[])",
+                               [receipt.case_reference for receipt in (missing_receipt, registration_receipt)
+                                if receipt is not None])
         await first_repo.close()
         await second_repo.close()
 
@@ -111,6 +115,10 @@ async def test_live_neon_report_only_closure_removes_child_details():
                 await conn.execute(f"DELETE FROM {table} WHERE case_reference=$1", reference)
                 await conn.execute(
                     "DELETE FROM report_only_closures WHERE case_kind=$1 AND case_reference=$2",
+                    kind, reference,
+                )
+                await conn.execute(
+                    "DELETE FROM case_status_events WHERE case_kind=$1 AND case_reference=$2",
                     kind, reference,
                 )
         await repo.close()
