@@ -61,6 +61,18 @@ async def test_live_active_candidate_page_excludes_closed_and_registrations():
                 "SELECT COUNT(*) FROM private_match_evaluations WHERE missing_reference=$1", missing_ref,
             )
         assert persisted == 2
+        pending = await repo.list_review("pending")
+        assert any(item["found_reference"] == found_refs[0] for item in pending)
+        decided = await repo.decide(missing_ref, found_refs[0], "triage-v1", "potential")
+        assert decided["identity_verified"] is False
+        assert decided["contacts_released"] is False
+        assert await repo.decide(missing_ref, found_refs[0], "triage-v1", "dismissed") is None
+        async with pool.acquire() as conn:
+            audit_count = await conn.fetchval(
+                "SELECT COUNT(*) FROM private_match_review_events WHERE missing_reference=$1",
+                missing_ref,
+            )
+        assert audit_count == 1
         with pytest.raises(ValueError):
             await repo.evaluate(missing_ref, [found_refs[2]])
         async with pool.acquire() as conn:

@@ -223,3 +223,8 @@ signals; unknown values add no confidence. Optional same-model face vectors are
 compared only for shortlisted cases and surfaced as uncalibrated cosine. No
 automatic identity or handover decision is made. Migration 008 stores only
 contact-free evidence and pending review state, deleting it with case closure.
+The admin-only match review routes are gated with candidate retrieval and
+`ADMIN_API_KEY`. A pending evidence pair can be dismissed or labeled potential;
+the decision is atomic and audited in migration 009. Reviewed pairs cannot be
+silently rescored. No review response releases contact details or declares
+identity verified. Case closure cascades evidence and audit deletion.

@@ -134,6 +134,11 @@ zero conflict. If the biometric embedding flag is enabled, only the selected
 pair's available face vectors are compared; raw cosine is labeled uncalibrated,
 never an identity decision or confidence percentage. The route is private and
 off by default with candidate retrieval. Closure cascades delete evaluations.
+The same feature flag exposes admin-only `GET /api/admin/matches` for pending
+or reviewed evidence and `POST /api/admin/matches/{missing}/{found}/triage-v1/decision`.
+An admin can dismiss a candidate or mark it potential. Migration 009 records
+the review decision in a private audit table. Neither status verifies a
+guardian, releases contacts, notifies a reporter, or claims reunification.
 Set a private `ADMIN_API_KEY` for the sole MVP reviewer. `GET /api/admin/reports`
 requires `X-Admin-Key` and returns stored reports. To close a case after
 relocation or reunification, send `DELETE /api/admin/reports/{reference}` with

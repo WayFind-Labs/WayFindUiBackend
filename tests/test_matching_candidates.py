@@ -151,3 +151,30 @@ async def test_evaluation_limits_face_comparison_to_selected_active_pair():
     face_repo.candidates.assert_awaited_once()
     assert len(face_repo.candidates.await_args.args[0]) == 2
     assert "status='recorded'" in str(conn.queries)
+
+
+@pytest.mark.asyncio
+async def test_match_review_is_admin_only_and_never_claims_verified_identity():
+    app = create_app(Settings(_env_file=None, admin_api_key="synthetic-admin-key",
+                              enable_candidate_retrieval=True))
+    repo = app.state.matching_candidate_repository
+    repo.list_review = AsyncMock(return_value=[{
+        "missing_reference": "WF-MISSING-TEST", "found_reference": "WF-FOUND-TEST",
+        "evidence": {"support_points": 1}, "review_status": "pending",
+    }])
+    repo.decide = AsyncMock(return_value={
+        "missing_reference": "WF-MISSING-TEST", "found_reference": "WF-FOUND-TEST",
+        "review_status": "potential", "identity_verified": False, "contacts_released": False,
+    })
+    path = "/api/admin/matches"
+    decision_path = path + "/WF-MISSING-TEST/WF-FOUND-TEST/triage-v1/decision"
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.get(path)).status_code == 403
+        assert (await client.post(decision_path, json={"decision": "potential"})).status_code == 403
+        headers = {"X-Admin-Key": "synthetic-admin-key"}
+        assert (await client.get(path, headers=headers)).status_code == 200
+        response = await client.post(decision_path, json={"decision": "potential"}, headers=headers)
+        assert response.status_code == 200
+        assert response.json()["identity_verified"] is False
+        assert response.json()["contacts_released"] is False
+        assert "phone" not in response.text

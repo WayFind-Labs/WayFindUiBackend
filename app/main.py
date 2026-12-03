@@ -14,6 +14,7 @@ from app.routes.children import router as children_router
 from app.routes.children import found_router
 from app.routes.admin_reports import router as admin_reports_router
 from app.routes.admin_reports import intake_router as admin_intake_router
+from app.routes.admin_reports import matches_router as admin_matches_router
 from app.routes.events import router as events_router
 from app.routes.face_embeddings import router as face_embeddings_router
 from app.routes.matching_candidates import router as matching_candidates_router
@@ -122,6 +123,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         api_router.include_router(matching_candidates_router)
     api_router.include_router(admin_reports_router)
     api_router.include_router(admin_intake_router)
+    if settings.enable_candidate_retrieval:
+        api_router.include_router(admin_matches_router)
     api_router.include_router(events_router)
     # Candidate search, guardian registration and media upload are deferred
     # until durable storage, privacy and authorization controls are deployed.

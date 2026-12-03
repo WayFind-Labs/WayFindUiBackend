@@ -170,3 +170,56 @@ class MatchingCandidateRepository:
                     results.append({"found_reference": found_reference, "evidence": evidence,
                                     "evaluated_at": row["evaluated_at"].isoformat()})
         return results
+
+    async def list_review(self, status: str, limit: int = 50) -> list[dict]:
+        if status not in {"pending", "potential", "dismissed"} or not 1 <= limit <= 100:
+            raise ValueError("Invalid review filter")
+        pool = await self._db()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT e.missing_reference, e.found_reference, e.evidence_version,
+                          e.evidence, e.review_status, e.evaluated_at
+                   FROM private_match_evaluations e
+                   JOIN missing_child_reports m ON m.case_reference=e.missing_reference
+                   JOIN found_child_reports f ON f.case_reference=e.found_reference
+                   WHERE e.review_status=$1 AND m.status='recorded' AND f.status='recorded'
+                   ORDER BY e.evaluated_at DESC LIMIT $2""",
+                status, limit,
+            )
+        return [{"missing_reference": row["missing_reference"],
+                 "found_reference": row["found_reference"],
+                 "evidence_version": row["evidence_version"],
+                 "evidence": json.loads(row["evidence"]) if isinstance(row["evidence"], str) else row["evidence"],
+                 "review_status": row["review_status"],
+                 "evaluated_at": row["evaluated_at"].isoformat()} for row in rows]
+
+    async def decide(self, missing_reference: str, found_reference: str,
+                     evidence_version: str, decision: str) -> dict | None:
+        if decision not in {"dismissed", "potential"} or evidence_version != "triage-v1":
+            raise ValueError("Invalid review decision")
+        pool = await self._db()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    """UPDATE private_match_evaluations e SET review_status=$4
+                       WHERE e.missing_reference=$1 AND e.found_reference=$2
+                         AND e.evidence_version=$3 AND e.review_status='pending'
+                         AND EXISTS(SELECT 1 FROM missing_child_reports m
+                                    WHERE m.case_reference=$1 AND m.status='recorded')
+                         AND EXISTS(SELECT 1 FROM found_child_reports f
+                                    WHERE f.case_reference=$2 AND f.status='recorded')
+                       RETURNING e.missing_reference, e.found_reference, e.review_status""",
+                    missing_reference.strip().upper(), found_reference.strip().upper(),
+                    evidence_version, decision,
+                )
+                if row is None:
+                    return None
+                await conn.execute(
+                    """INSERT INTO private_match_review_events(
+                           missing_reference, found_reference, evidence_version, decision)
+                       VALUES($1,$2,$3,$4)""",
+                    row["missing_reference"], row["found_reference"], evidence_version, decision,
+                )
+        return {"missing_reference": row["missing_reference"],
+                "found_reference": row["found_reference"], "review_status": row["review_status"],
+                "identity_verified": False, "contacts_released": False}

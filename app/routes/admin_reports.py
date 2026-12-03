@@ -12,6 +12,7 @@ from services.private_media import S3EncryptedImageStore
 
 router = APIRouter(prefix="/admin/reports", tags=["Admin"])
 intake_router = APIRouter(prefix="/admin/intake", tags=["Admin"])
+matches_router = APIRouter(prefix="/admin/matches", tags=["Admin"])
 
 
 class Resolution(BaseModel):
@@ -20,6 +21,10 @@ class Resolution(BaseModel):
 
 class IntakeResolution(BaseModel):
     outcome: Literal["reunited", "closed", "withdrawn"]
+
+
+class MatchDecision(BaseModel):
+    decision: Literal["dismissed", "potential"]
 
 
 def _require_admin(request: Request, key: str | None) -> None:
@@ -88,3 +93,29 @@ async def close_report_only_intake(
     if not await repo.finish_closure(kind, reference, resolution.outcome):
         raise HTTPException(status_code=404, detail="Report not found")
     return {"status": resolution.outcome, "case_reference": reference}
+
+
+@matches_router.get("")
+async def list_match_reviews(
+    request: Request, status: Literal["pending", "potential", "dismissed"] = "pending",
+    x_admin_key: str | None = Header(default=None),
+) -> list[dict]:
+    _require_admin(request, x_admin_key)
+    return await request.app.state.matching_candidate_repository.list_review(status)
+
+
+@matches_router.post("/{missing_reference}/{found_reference}/{evidence_version}/decision")
+async def decide_match_review(
+    missing_reference: str, found_reference: str, evidence_version: str,
+    body: MatchDecision, request: Request, x_admin_key: str | None = Header(default=None),
+) -> dict:
+    _require_admin(request, x_admin_key)
+    try:
+        result = await request.app.state.matching_candidate_repository.decide(
+            missing_reference, found_reference, evidence_version, body.decision,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    if result is None:
+        raise HTTPException(status_code=409, detail="Pending evaluation not found")
+    return result
