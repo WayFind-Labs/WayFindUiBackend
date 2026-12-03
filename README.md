@@ -6,8 +6,9 @@
 image route unavailable. When explicitly enabled with a private S3-compatible
 bucket and encryption key, it strips image metadata, encrypts bytes before
 object storage, and stores only private metadata in Neon. Admin-key readback
-decrypts in memory with caching disabled. Found-report closure purges linked
-images before removing the report, and waits if object cleanup fails. See
+decrypts in memory with caching disabled. Found/missing closure and registration
+withdrawal purge linked images before removing child details, and wait if
+object cleanup fails. See
 [`docs/PRIVATE_MEDIA_DESIGN.md`](docs/PRIVATE_MEDIA_DESIGN.md) for the required
 acknowledgement, access and deletion boundaries. There is no public UI or
 biometric matching yet; the old deferred image stub remains separate.

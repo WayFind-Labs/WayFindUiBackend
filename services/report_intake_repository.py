@@ -88,3 +88,36 @@ class ReportIntakeRepository:
             "submitted_at": row["submitted_at"].isoformat(),
             "status": row["status"],
         }
+
+    async def begin_closure(self, kind: str, reference: str) -> bool:
+        table = {"missing": "missing_child_reports", "registration": "advance_child_registrations"}.get(kind)
+        if table is None:
+            raise ValueError("Unknown report kind")
+        active = "recorded" if kind == "missing" else "registered_safe"
+        pool = await self._db()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(
+                f"""UPDATE {table} SET status='closing' WHERE case_reference=$1
+                    AND status IN ($2,'closing') RETURNING case_reference""",
+                reference.strip().upper(), active,
+            )
+        return row is not None
+
+    async def finish_closure(self, kind: str, reference: str, outcome: str) -> bool:
+        table = {"missing": "missing_child_reports", "registration": "advance_child_registrations"}.get(kind)
+        if table is None:
+            raise ValueError("Unknown report kind")
+        pool = await self._db()
+        async with pool.acquire() as conn:
+            async with conn.transaction():
+                row = await conn.fetchrow(
+                    f"DELETE FROM {table} WHERE case_reference=$1 AND status='closing' RETURNING case_reference",
+                    reference.strip().upper(),
+                )
+                if row:
+                    await conn.execute(
+                        """INSERT INTO report_only_closures(case_kind, case_reference, outcome)
+                           VALUES($1,$2,$3)""",
+                        kind, row["case_reference"], outcome,
+                    )
+        return row is not None

@@ -39,16 +39,17 @@ false. Do not enable it until a private S3-compatible bucket, credentials,
 
 ## Access, retention, and deletion
 
-- Admin deletion removes the object and marks metadata deleted. Found-report
-  closure first blocks new image writes, deletes active objects and then removes
-  the child report. A failed object deletion leaves closure retryable. The asset
+- Admin deletion removes the object and marks metadata deleted. Found and
+  missing report closure, and advance-registration withdrawal, first block new
+  image writes, delete active objects and then remove child details. A failed
+  object deletion leaves closure retryable. Non-identifying closure references
+  are retained. The asset
   ID is never reused. Key rotation needs a controlled re-encryption procedure;
   changing the configured key alone would make old images unreadable.
 - The intended policy is to delete case images when a found or missing case
-  closes or a registration is withdrawn. Missing-case closure, registration
-  withdrawal, backup expiry, and live object-store verification are **not
-  implemented**. Keep uploads disabled in deployment until those controls and
-  storage checks are ready.
+  closes or a registration is withdrawn. Backup expiry, key rotation and live
+  object-store verification are **not implemented**. Keep uploads disabled in
+  deployment until those controls and storage checks are ready.
 - A finger photo may not contain usable ridge detail. Future embedding and
   matching work must evaluate quality and false matches using synthetic or
   consented test material. Neither an embedding nor a similarity score proves

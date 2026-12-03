@@ -2,17 +2,18 @@
 
 ## Private child image foundation (3 December 2026)
 
-`003_private_media.sql` stores private image metadata separately from reports.
+`003_private_media.sql` stores private image metadata separately from reports;
+`004_report_only_closures.sql` keeps non-identifying closure references.
 `ENABLE_PRIVATE_MEDIA_UPLOADS` defaults false. The optional public upload route
 requires the current session's committed report snapshot, live case, explicit
 privacy acknowledgement, type/byte validation, metadata removal and AES-GCM
 encryption before a private S3-compatible put. `X-Admin-Key` authorizes image
 readback and deletion. Readback decrypts in memory with no-store headers. No
 public retrieval or biometric matching exists. Storage credentials
-and the encryption key are not configured in deployment. Found-report closure
-blocks new uploads and purges linked objects before deleting child details.
-See `docs/PRIVATE_MEDIA_DESIGN.md`; missing-case closure and registration
-withdrawal cleanup are still open.
+and the encryption key are not configured in deployment. Found/missing report
+closure and registration withdrawal block new uploads and purge linked objects
+before deleting child details. See `docs/PRIVATE_MEDIA_DESIGN.md`; backup expiry
+and key rotation are still open.
 
 ## Report-only roadmap foundation (2 December 2026)
 

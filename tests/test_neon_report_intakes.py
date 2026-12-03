@@ -60,3 +60,53 @@ async def test_live_neon_report_only_intakes_survive_new_repository():
             await conn.execute("DELETE FROM advance_child_registrations WHERE submission_id=$1", registration_id)
         await first_repo.close()
         await second_repo.close()
+
+
+@pytest.mark.asyncio
+async def test_live_neon_report_only_closure_removes_child_details():
+    if os.environ.get("WAYFIND_RUN_LIVE_TESTS") != "1":
+        pytest.skip("Set WAYFIND_RUN_LIVE_TESTS=1 for live Neon checks")
+    database_url = get_settings().database_url
+    if not database_url:
+        pytest.skip("DATABASE_URL is not configured")
+    repo = ReportIntakeRepository(database_url)
+    unique = uuid4().hex
+    refs = []
+    try:
+        missing = await repo.submit_missing(MissingChildReportV1(
+            submission_id=f"synthetic-close-missing-{unique}",
+            reporter_name="Synthetic Guardian", reporter_phone="+92 300 1234567",
+            relationship_to_child="guardian", child_name="Synthetic Child",
+            last_seen_location="Synthetic Karachi park", last_seen_time_unknown=True,
+            confirmation=True,
+        ))
+        refs.append(("missing", missing.case_reference))
+        registration = await repo.submit_registration(AdvanceChildRegistrationV1(
+            submission_id=f"synthetic-close-register-{unique}",
+            guardian_name="Synthetic Guardian", guardian_phone="+92 300 1234567",
+            child_name="Synthetic Child", child_age=7, confirmation=True,
+        ))
+        refs.append(("registration", registration.case_reference))
+        for kind, reference in refs:
+            assert await repo.begin_closure(kind, reference)
+            assert await repo.begin_closure(kind, reference)  # retry after a cleanup interruption
+            assert await repo.finish_closure(kind, reference, "withdrawn" if kind == "registration" else "reunited")
+            assert await repo.readback(kind, reference) is None
+        pool = await repo._db()
+        async with pool.acquire() as conn:
+            count = await conn.fetchval(
+                "SELECT COUNT(*) FROM report_only_closures WHERE case_reference=ANY($1::text[])",
+                [reference for _, reference in refs],
+            )
+        assert count == 2
+    finally:
+        pool = await repo._db()
+        async with pool.acquire() as conn:
+            for kind, reference in refs:
+                table = "missing_child_reports" if kind == "missing" else "advance_child_registrations"
+                await conn.execute(f"DELETE FROM {table} WHERE case_reference=$1", reference)
+                await conn.execute(
+                    "DELETE FROM report_only_closures WHERE case_kind=$1 AND case_reference=$2",
+                    kind, reference,
+                )
+        await repo.close()
