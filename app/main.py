@@ -17,6 +17,7 @@ from app.routes.events import router as events_router
 from app.routes.guardians import router as guardians_router
 from app.routes.images import router as images_router
 from app.routes.messages import router as messages_router
+from app.routes.private_media import router as private_media_router
 from app.routes.report_intakes import router as report_intakes_router
 from app.routes.sessions import router as sessions_router
 from app.session import SessionStore
@@ -25,6 +26,7 @@ from services.child_repository import ChildRepository
 from services.event_broker import EventBroker
 from services.guardian_repository import GuardianRepository
 from services.image_service import ImageService
+from services.private_media_repository import PrivateMediaRepository
 from services.report_intake_repository import ReportIntakeRepository
 
 
@@ -48,6 +50,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.child_repository = ChildRepository(settings.database_url)
     app.state.guardian_repository = GuardianRepository()
     app.state.report_intake_repository = ReportIntakeRepository(settings.database_url)
+    app.state.private_media_repository = PrivateMediaRepository(settings.database_url)
     try:
         yield
     finally:
@@ -57,6 +60,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.session_store.close()
         await app.state.child_repository.close()
         await app.state.report_intake_repository.close()
+        await app.state.private_media_repository.close()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -66,6 +70,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.child_repository = ChildRepository(settings.database_url)
     app.state.guardian_repository = GuardianRepository()
     app.state.report_intake_repository = ReportIntakeRepository(settings.database_url)
+    app.state.private_media_repository = PrivateMediaRepository(settings.database_url)
     app.state.session_store = SessionStore(settings.redis_url)
     app.state.rate_limiter = RateLimiter(
         redis_url=settings.redis_url,
@@ -98,6 +103,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_router.include_router(messages_router)
     api_router.include_router(found_router)
     api_router.include_router(report_intakes_router)
+    if settings.enable_private_media_uploads:
+        api_router.include_router(private_media_router)
     api_router.include_router(admin_reports_router)
     api_router.include_router(events_router)
     # Candidate search, guardian registration and media upload are deferred
@@ -145,6 +152,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
                 if migrated_tables != 3:
                     raise RuntimeError("Wayfind report intake migration is missing")
+                if settings.enable_private_media_uploads and not await connection.fetchval(
+                    "SELECT to_regclass('public.private_media_assets') IS NOT NULL", timeout=3,
+                ):
+                    raise RuntimeError("Private media metadata migration is missing")
             finally:
                 await connection.close()
             async with httpx.AsyncClient(timeout=3) as client:

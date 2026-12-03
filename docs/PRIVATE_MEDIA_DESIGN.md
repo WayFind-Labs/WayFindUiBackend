@@ -1,0 +1,51 @@
+# Private child image foundation
+
+Updated 3 December 2026. This is an opt-in backend foundation; the public UI
+does not yet offer image capture. `ENABLE_PRIVATE_MEDIA_UPLOADS` defaults to
+false. Do not enable it until a private S3-compatible bucket, credentials,
+32-byte base64 `MEDIA_ENCRYPTION_KEY`, and key ID are configured and tested.
+
+## Scope and acknowledgement
+
+- A finder can add a face or finger image only after confirming a found-child
+  report. A parent or guardian can add one only after confirming a missing-child
+  report or advance registration. The gateway checks the current session's
+  server-owned receipt and that the durable case is still active. A reference
+  typed by the browser does not authorize an upload.
+- The upload request sends raw image bytes with an image MIME type, an
+  `image_kind` query value and `X-Privacy-Acknowledged: true`. It requires an explicit acknowledgement. Future UI copy must
+  say the image will be stored privately in encrypted form and may be reviewed
+  for child-safety case work. It must not imply guardianship was verified or
+  that a finger photo is a usable fingerprint scan. No matching is active.
+- The session bearer token gives temporary write access to that session's
+  committed case. The sole admin key is required for the deletion endpoint.
+  There is no public image listing, retrieval, or object URL.
+
+## Processing and storage
+
+- Accept still JPEG, PNG, or WebP bytes up to 10 MB and 12 megapixels in a
+  bounded in-memory request body. Multipart temporary-file spooling is not used. Decode
+  rather than trusting the MIME header. Reject animation and invalid images.
+- Re-encode one oriented RGB JPEG without source EXIF or other source metadata.
+  This removes embedded location data before encryption.
+- Encrypt normalized bytes with AES-256-GCM, a fresh 96-bit nonce, and asset ID
+  as authenticated associated data. Store ciphertext in a private S3-compatible
+  bucket over HTTPS. Store only the opaque object key, nonce, key ID, dimensions,
+  case linkage and acknowledgement version in Neon. Keys stay in secret config.
+- The upload receipt is issued only after both object upload and metadata write
+  succeed. If metadata fails, the gateway attempts to remove the object.
+  A failed storage dependency returns an error; it never invents a receipt.
+
+## Access, retention, and deletion
+
+- Admin deletion removes the object and marks metadata deleted. The asset ID
+  is never reused. Key rotation needs a controlled re-encryption procedure;
+  changing the configured key alone would make old images unreadable.
+- The intended policy is to delete case images when a found or missing case
+  closes or a registration is withdrawn. Automatic closure cleanup, withdrawal,
+  backup expiry, and a verified retrieval path are **not implemented**. Keep
+  uploads disabled in deployment until those controls and the public UI exist.
+- A finger photo may not contain usable ridge detail. Future embedding and
+  matching work must evaluate quality and false matches using synthetic or
+  consented test material. Neither an embedding nor a similarity score proves
+  identity.

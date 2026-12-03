@@ -1,5 +1,16 @@
 # Shelter Backend — Architecture & Context Reference
 
+## Private child image foundation (3 December 2026)
+
+`003_private_media.sql` stores private image metadata separately from reports.
+`ENABLE_PRIVATE_MEDIA_UPLOADS` defaults false. The optional public upload route
+requires the current session's committed report snapshot, live case, explicit
+privacy acknowledgement, type/byte validation, metadata removal and AES-GCM
+encryption before a private S3-compatible put. `X-Admin-Key` authorizes image
+deletion. No public retrieval or biometric matching exists. Storage credentials
+and the encryption key are not configured in deployment. See
+`docs/PRIVATE_MEDIA_DESIGN.md`; automatic case-closure cleanup is still open.
+
 ## Report-only roadmap foundation (2 December 2026)
 
 The gateway now defines private `MissingChildReportV1` and
@@ -8,14 +19,15 @@ idempotent `002_report_only_intakes.sql` migration creates separate Neon tables
 with unique submission IDs. `POST /api/internal/intake/missing`,
 `POST /api/internal/intake/registration`, and private readback require the
 configured `X-Internal-Key`; receipts omit contact details. These are backend
-foundations only. No public missing-child or registration card has been enabled,
-and no search or matching occurs on submission. Do not enable the legacy
+foundations for the report-only cards, now enabled in the deployment definitions.
+No search or matching occurs on submission. Do not enable the legacy
 in-memory guardian API to expose this work. Run `python -m db.migrate` before
 using the new endpoints. The cross-service implementation order is in the
 agent repository's `docs/POST_MVP_IMPLEMENTATION_PLAN.md`.
 On 2 December the migration and an opt-in synthetic Neon test passed for both
 report types, duplicate receipt, readback through a new repository instance,
-and cleanup. This does not verify a browser or agent journey.
+and cleanup. The later agent and browser synthetic flows passed for both
+report-only journeys; see the agent repository's current implementation plan.
 
 ## Temporary Render deployment
 

@@ -26,6 +26,13 @@ class Settings(BaseSettings):
     jwt_session_expiry_hours: int = 24
     database_url: str = ""
     enable_deferred_features: bool = False
+    enable_private_media_uploads: bool = False
+    media_encryption_key: str = ""
+    media_encryption_key_id: str = ""
+    media_s3_endpoint: str = ""
+    media_s3_bucket: str = ""
+    media_s3_access_key: str = ""
+    media_s3_secret_key: str = ""
     admin_api_key: str = ""
 
     model_config = SettingsConfigDict(
