@@ -93,7 +93,11 @@ class PrivateMediaRepository:
     async def mark_deleted(self, asset_id: str) -> None:
         pool = await self._db()
         async with pool.acquire() as conn:
-            await conn.execute(
-                "UPDATE private_media_assets SET deleted_at=NOW() WHERE asset_id=$1::uuid",
-                asset_id,
-            )
+            async with conn.transaction():
+                await conn.execute(
+                    "DELETE FROM private_face_embeddings WHERE asset_id=$1::uuid", asset_id,
+                )
+                await conn.execute(
+                    "UPDATE private_media_assets SET deleted_at=NOW() WHERE asset_id=$1::uuid",
+                    asset_id,
+                )

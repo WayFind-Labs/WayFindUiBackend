@@ -15,6 +15,11 @@ closure and registration withdrawal block new uploads and purge linked objects
 before deleting child details. See `docs/PRIVATE_MEDIA_DESIGN.md`; backup expiry
 and full re-encryption of old assets are still open. A decryption key ring
 allows rolling the active key without immediately losing old image access.
+Migration 005 and `FaceEmbeddingRepository` store versioned, AES-GCM-encrypted
+face vectors separately from report data. The opt-in internal routes require a
+dedicated worker key and candidate reads are limited to 20 explicit asset IDs.
+Deleting an image deletes its vector transactionally. No worker or public match
+is connected yet.
 
 ## Report-only roadmap foundation (2 December 2026)
 

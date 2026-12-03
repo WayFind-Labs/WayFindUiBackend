@@ -27,6 +27,8 @@ class Settings(BaseSettings):
     database_url: str = ""
     enable_deferred_features: bool = False
     enable_private_media_uploads: bool = False
+    enable_biometric_embeddings: bool = False
+    biometric_worker_key: str = ""
     media_encryption_key: str = ""
     media_encryption_key_id: str = ""
     media_decryption_keys: dict[str, str] = Field(default_factory=dict)

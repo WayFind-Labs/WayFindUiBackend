@@ -15,6 +15,7 @@ from app.routes.children import found_router
 from app.routes.admin_reports import router as admin_reports_router
 from app.routes.admin_reports import intake_router as admin_intake_router
 from app.routes.events import router as events_router
+from app.routes.face_embeddings import router as face_embeddings_router
 from app.routes.guardians import router as guardians_router
 from app.routes.images import router as images_router
 from app.routes.messages import router as messages_router
@@ -25,6 +26,7 @@ from app.session import SessionStore
 from services.agent_client import AgentClient
 from services.child_repository import ChildRepository
 from services.event_broker import EventBroker
+from services.face_embedding_repository import FaceEmbeddingRepository
 from services.guardian_repository import GuardianRepository
 from services.image_service import ImageService
 from services.private_media_repository import PrivateMediaRepository
@@ -52,6 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.guardian_repository = GuardianRepository()
     app.state.report_intake_repository = ReportIntakeRepository(settings.database_url)
     app.state.private_media_repository = PrivateMediaRepository(settings.database_url)
+    app.state.face_embedding_repository = FaceEmbeddingRepository(settings)
     try:
         yield
     finally:
@@ -62,6 +65,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await app.state.child_repository.close()
         await app.state.report_intake_repository.close()
         await app.state.private_media_repository.close()
+        await app.state.face_embedding_repository.close()
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -72,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.guardian_repository = GuardianRepository()
     app.state.report_intake_repository = ReportIntakeRepository(settings.database_url)
     app.state.private_media_repository = PrivateMediaRepository(settings.database_url)
+    app.state.face_embedding_repository = FaceEmbeddingRepository(settings)
     app.state.session_store = SessionStore(settings.redis_url)
     app.state.rate_limiter = RateLimiter(
         redis_url=settings.redis_url,
@@ -106,6 +111,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     api_router.include_router(report_intakes_router)
     if settings.enable_private_media_uploads:
         api_router.include_router(private_media_router)
+    if settings.enable_biometric_embeddings:
+        api_router.include_router(face_embeddings_router)
     api_router.include_router(admin_reports_router)
     api_router.include_router(admin_intake_router)
     api_router.include_router(events_router)
@@ -137,6 +144,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             missing.append("DATABASE_URL")
         if not settings.redis_url or settings.redis_url.startswith("memory"):
             missing.append("REDIS_URL")
+        if settings.enable_private_media_uploads:
+            for key, value in (
+                ("MEDIA_ENCRYPTION_KEY", settings.media_encryption_key),
+                ("MEDIA_ENCRYPTION_KEY_ID", settings.media_encryption_key_id),
+                ("MEDIA_S3_ENDPOINT", settings.media_s3_endpoint),
+                ("MEDIA_S3_BUCKET", settings.media_s3_bucket),
+                ("MEDIA_S3_ACCESS_KEY", settings.media_s3_access_key),
+                ("MEDIA_S3_SECRET_KEY", settings.media_s3_secret_key),
+            ):
+                if not value:
+                    missing.append(key)
+        if settings.enable_biometric_embeddings:
+            for key, value in (
+                ("BIOMETRIC_WORKER_KEY", settings.biometric_worker_key),
+                ("MEDIA_ENCRYPTION_KEY", settings.media_encryption_key),
+                ("MEDIA_ENCRYPTION_KEY_ID", settings.media_encryption_key_id),
+            ):
+                if not value and key not in missing:
+                    missing.append(key)
         if missing:
             return JSONResponse(status_code=503, content={"status": "not_ready", "missing": missing})
         try:
@@ -158,6 +184,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "SELECT to_regclass('public.private_media_assets') IS NOT NULL", timeout=3,
                 ):
                     raise RuntimeError("Private media metadata migration is missing")
+                if (settings.enable_private_media_uploads or settings.enable_biometric_embeddings) and not await connection.fetchval(
+                    "SELECT to_regclass('public.private_face_embeddings') IS NOT NULL", timeout=3,
+                ):
+                    raise RuntimeError("Face embedding migration is missing")
             finally:
                 await connection.close()
             async with httpx.AsyncClient(timeout=3) as client:

@@ -62,3 +62,15 @@ false. Do not enable it until a private S3-compatible bucket, credentials,
   matching work must evaluate quality and false matches using synthetic or
   consented test material. Neither an embedding nor a similarity score proves
   identity.
+
+## Face vectors (disabled)
+
+Migration 005 creates `private_face_embeddings`, separate from report payloads
+and public receipts. The opt-in `ENABLE_BIOMETRIC_EMBEDDINGS` routes require a
+dedicated `BIOMETRIC_WORKER_KEY`. They accept only the pinned 128-value,
+L2-normalized face model format and encrypt float32 bytes with AES-GCM before
+Neon storage. Readback requires an explicit list of at most 20 asset IDs and
+returns only active face vectors. Deleting a source image deletes its vector in
+the same database transaction. A synthetic Neon test verified encrypted save,
+candidate readback, and deletion. No worker currently connects model output to
+this table, and no public search or match decision uses it.

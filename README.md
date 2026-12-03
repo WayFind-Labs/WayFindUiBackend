@@ -14,6 +14,9 @@ acknowledgement, access and deletion boundaries. There is no public UI or
 biometric matching yet; the old deferred image stub remains separate.
 An active key ID and optional JSON `MEDIA_DECRYPTION_KEYS` ring allow new
 uploads to use a rotated key while old assets remain readable.
+`ENABLE_BIOMETRIC_EMBEDDINGS=false` separately gates encrypted face-vector
+storage and private candidate-limited readback. The dedicated worker key is
+required when enabled. No biometric worker is connected yet.
 
 ## Render container
 
