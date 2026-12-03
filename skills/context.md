@@ -13,7 +13,8 @@ public retrieval or biometric matching exists. Storage credentials
 and the encryption key are not configured in deployment. Found/missing report
 closure and registration withdrawal block new uploads and purge linked objects
 before deleting child details. See `docs/PRIVATE_MEDIA_DESIGN.md`; backup expiry
-and key rotation are still open.
+and full re-encryption of old assets are still open. A decryption key ring
+allows rolling the active key without immediately losing old image access.
 
 ## Report-only roadmap foundation (2 December 2026)
 

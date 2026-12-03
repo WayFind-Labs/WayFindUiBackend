@@ -12,6 +12,8 @@ object cleanup fails. See
 [`docs/PRIVATE_MEDIA_DESIGN.md`](docs/PRIVATE_MEDIA_DESIGN.md) for the required
 acknowledgement, access and deletion boundaries. There is no public UI or
 biometric matching yet; the old deferred image stub remains separate.
+An active key ID and optional JSON `MEDIA_DECRYPTION_KEYS` ring allow new
+uploads to use a rotated key while old assets remain readable.
 
 ## Render container
 

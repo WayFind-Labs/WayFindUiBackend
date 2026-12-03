@@ -45,11 +45,19 @@ false. Do not enable it until a private S3-compatible bucket, credentials,
   object deletion leaves closure retryable. Non-identifying closure references
   are retained. The asset
   ID is never reused. Key rotation needs a controlled re-encryption procedure;
-  changing the configured key alone would make old images unreadable.
+  changing the configured key alone would make old images unreadable. A new
+  active `MEDIA_ENCRYPTION_KEY_ID` and key can be configured while prior keys
+  remain in `MEDIA_DECRYPTION_KEYS` as a JSON map. New uploads use the new key;
+  old assets remain readable only while their old key is retained. Removing an
+  old key requires re-encrypting or deleting every asset that names it.
 - The intended policy is to delete case images when a found or missing case
   closes or a registration is withdrawn. Backup expiry, key rotation and live
   object-store verification are **not implemented**. Keep uploads disabled in
   deployment until those controls and storage checks are ready.
+- The storage rollout must verify that object versioning or backups cannot
+  restore a deleted image indefinitely. The target is no retained image copy
+  more than 30 days after case closure or withdrawal. Provider lifecycle rules
+  and restore behavior must be tested before making this public claim.
 - A finger photo may not contain usable ridge detail. Future embedding and
   matching work must evaluate quality and false matches using synthetic or
   consented test material. Neither an embedding nor a similarity score proves

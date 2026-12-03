@@ -194,3 +194,12 @@ async def test_admin_readback_decrypts_in_memory_and_disables_caching(monkeypatc
     assert response.headers["cache-control"] == "no-store"
     with Image.open(BytesIO(response.body)) as normalized:
         assert normalized.size == (100, 100)
+    state.settings.media_encryption_key_id = "new-key"
+    state.settings.media_encryption_key = b64encode(bytes(reversed(range(32)))).decode()
+    state.settings.media_decryption_keys = {"test-key": KEY}
+    old_key_response = await read_private_image(asset_id, request, x_admin_key="synthetic-admin-key")
+    assert old_key_response.body == response.body
+    state.settings.media_decryption_keys = {}
+    with pytest.raises(HTTPException) as missing_old_key:
+        await read_private_image(asset_id, request, x_admin_key="synthetic-admin-key")
+    assert missing_old_key.value.status_code == 503

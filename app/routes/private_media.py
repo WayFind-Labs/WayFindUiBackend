@@ -148,7 +148,11 @@ async def read_private_image(
     asset = await request.app.state.private_media_repository.get_active(asset_id)
     if asset is None:
         raise HTTPException(status_code=404, detail="Image not found")
-    if asset["key_id"] != settings.media_encryption_key_id:
+    decryption_key = (
+        settings.media_encryption_key if asset["key_id"] == settings.media_encryption_key_id
+        else settings.media_decryption_keys.get(asset["key_id"])
+    )
+    if not decryption_key:
         raise HTTPException(status_code=503, detail="Image encryption key is unavailable")
     try:
         store = S3EncryptedImageStore(
@@ -162,7 +166,7 @@ async def read_private_image(
             version=asset["encryption_version"], width=asset["width"],
             height=asset["height"],
         )
-        plaintext = decrypt_image(image, settings.media_encryption_key, asset_id)
+        plaintext = decrypt_image(image, decryption_key, asset_id)
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Could not read the private image") from exc
     return Response(

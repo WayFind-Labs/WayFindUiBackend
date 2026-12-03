@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     enable_private_media_uploads: bool = False
     media_encryption_key: str = ""
     media_encryption_key_id: str = ""
+    media_decryption_keys: dict[str, str] = Field(default_factory=dict)
     media_s3_endpoint: str = ""
     media_s3_bucket: str = ""
     media_s3_access_key: str = ""
