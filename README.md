@@ -147,6 +147,11 @@ The sole MVP administrator reviews reports irregularly, without a guaranteed
 monitoring or response time. Public report, complaint and data requests go to
 `contact@wayfind.com`; this address is an operational contact, not an automated
 notification or response integration.
+With `ADMIN_API_KEY`, the sole reviewer can list active missing reports at
+`GET /api/admin/intake/missing` and advance registrations at
+`GET /api/admin/intake/registration`. The list contains references and status,
+while `GET /api/admin/intake/{kind}/{reference}` returns full private details.
+These routes must never be used from a public browser or with a client-side key.
 The child report is deleted and a non-identifying closure record remains.
 The `submission_complete` event schema accepts the committed `submitted_at`
 timestamp from the agent for the public receipt.

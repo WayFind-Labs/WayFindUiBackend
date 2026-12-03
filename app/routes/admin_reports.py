@@ -95,6 +95,27 @@ async def close_report_only_intake(
     return {"status": resolution.outcome, "case_reference": reference}
 
 
+@intake_router.get("/{kind}")
+async def list_report_only_intakes(
+    kind: Literal["missing", "registration"], request: Request,
+    x_admin_key: str | None = Header(default=None),
+) -> list[dict]:
+    _require_admin(request, x_admin_key)
+    return await request.app.state.report_intake_repository.list_active(kind)
+
+
+@intake_router.get("/{kind}/{case_reference}")
+async def read_report_only_intake(
+    kind: Literal["missing", "registration"], case_reference: str, request: Request,
+    x_admin_key: str | None = Header(default=None),
+) -> dict:
+    _require_admin(request, x_admin_key)
+    report = await request.app.state.report_intake_repository.readback(kind, case_reference)
+    if report is None:
+        raise HTTPException(status_code=404, detail="Report not found")
+    return report
+
+
 @matches_router.get("")
 async def list_match_reviews(
     request: Request, status: Literal["pending", "potential", "dismissed"] = "pending",

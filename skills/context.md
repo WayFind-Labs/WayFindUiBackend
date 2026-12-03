@@ -228,3 +228,7 @@ The admin-only match review routes are gated with candidate retrieval and
 the decision is atomic and audited in migration 009. Reviewed pairs cannot be
 silently rescored. No review response releases contact details or declares
 identity verified. Case closure cascades evidence and audit deletion.
+The sole admin can list active missing-child and advance-registration intakes
+by reference and timestamp, then read a selected private record through
+`/api/admin/intake/{kind}/{reference}` with `ADMIN_API_KEY`. The list excludes
+reporter contact; detail is private. There is no public intake search.

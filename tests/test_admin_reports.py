@@ -8,6 +8,30 @@ from app.main import create_app
 
 
 @pytest.mark.asyncio
+async def test_admin_can_list_and_read_report_only_intakes():
+    app = create_app(Settings(_env_file=None, admin_api_key="synthetic-admin-key"))
+    app.state.report_intake_repository.list_active = AsyncMock(return_value=[{
+        "case_reference": "WF-MISSING-TEST", "status": "recorded",
+        "submitted_at": "2026-12-04T00:00:00+00:00",
+    }])
+    app.state.report_intake_repository.readback = AsyncMock(return_value={
+        "case_reference": "WF-MISSING-TEST",
+        "report": {"child_name": "Synthetic Child", "reporter_phone": "private"},
+        "status": "recorded", "submitted_at": "2026-12-04T00:00:00+00:00",
+    })
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.get("/api/admin/intake/missing")).status_code == 403
+        headers = {"X-Admin-Key": "synthetic-admin-key"}
+        listed = await client.get("/api/admin/intake/missing", headers=headers)
+        assert listed.status_code == 200
+        assert "reporter_phone" not in listed.text
+        detail = await client.get("/api/admin/intake/missing/WF-MISSING-TEST", headers=headers)
+        assert detail.status_code == 200
+        assert detail.json()["report"]["reporter_phone"] == "private"
+        assert (await client.get("/api/admin/intake/other", headers=headers)).status_code == 422
+
+
+@pytest.mark.asyncio
 async def test_admin_report_access_and_resolution():
     app = create_app(Settings(admin_api_key="private-test-admin-key"))
     app.state.child_repository.list_found_reports = AsyncMock(return_value=[{

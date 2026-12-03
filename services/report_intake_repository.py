@@ -89,6 +89,23 @@ class ReportIntakeRepository:
             "status": row["status"],
         }
 
+    async def list_active(self, kind: str, limit: int = 50) -> list[dict]:
+        table = {"missing": "missing_child_reports",
+                 "registration": "advance_child_registrations"}.get(kind)
+        if table is None or not 1 <= limit <= 100:
+            raise ValueError("Invalid report list request")
+        active = "recorded" if kind == "missing" else "registered_safe"
+        pool = await self._db()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                f"""SELECT case_reference, submitted_at, status FROM {table}
+                    WHERE status=$1 ORDER BY submitted_at DESC, case_reference DESC LIMIT $2""",
+                active, limit,
+            )
+        return [{"case_reference": row["case_reference"],
+                 "submitted_at": row["submitted_at"].isoformat(),
+                 "status": row["status"]} for row in rows]
+
     async def begin_closure(self, kind: str, reference: str) -> bool:
         table = {"missing": "missing_child_reports", "registration": "advance_child_registrations"}.get(kind)
         if table is None:

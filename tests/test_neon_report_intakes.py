@@ -49,6 +49,10 @@ async def test_live_neon_report_only_intakes_survive_new_repository():
 
         saved_missing = await second_repo.readback("missing", missing_receipt.case_reference)
         saved_registration = await second_repo.readback("registration", registration_receipt.case_reference)
+        assert any(row["case_reference"] == missing_receipt.case_reference
+                   for row in await second_repo.list_active("missing"))
+        assert any(row["case_reference"] == registration_receipt.case_reference
+                   for row in await second_repo.list_active("registration"))
         assert saved_missing["report"]["reporter_phone"] == missing.reporter_phone
         assert saved_registration["report"]["guardian_phone"] == registration.guardian_phone
         assert saved_missing["status"] == "recorded"
