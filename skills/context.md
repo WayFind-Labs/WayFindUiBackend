@@ -229,6 +229,9 @@ encrypted R2 storage, Neon queue/vector tables, and the local isolated face
 model HTTP service. It cleaned up synthetic media/report data. This does not
 validate child matching, deployment resources, or process supervision;
 biometric and upload flags remain off.
+The gated HTTP media routes passed an opt-in synthetic R2/Neon rehearsal:
+acknowledgement required, admin-only no-store readback, and deletion. It used
+an injected test session receipt; the real browser/session path is still open.
 An opt-in synthetic R2/Neon retry test confirmed a failed model call leaves
 a delayed pending job that a fresh worker instance can finish. It did not
 measure deployed memory, throughput or process supervision.

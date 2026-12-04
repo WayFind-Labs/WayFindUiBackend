@@ -20,6 +20,11 @@ private ciphertext readback, AES-GCM decryption, and deletion. The former
 `r2.dev` URL denied the known test object with HTTP 401 while it existed.
 No child image was used. The bucket owner reported public URL and custom
 domain access disabled. The upload flag remains off.
+The gated FastAPI HTTP upload, admin image readback, and delete routes also
+passed with a synthetic image against real R2 and Neon. The route required
+privacy acknowledgement; private readback required the admin key and set
+`Cache-Control: no-store`. The test used a synthetic session receipt and
+removed the object and report. A real browser/session journey remains open.
 
 ## Scope and acknowledgement
 

@@ -130,6 +130,9 @@ An opt-in adult-sample rehearsal also completed R2 ciphertext → Neon queued
 worker → local private face model → encrypted vector, with cleanup. Child
 quality, deployed process supervision, memory and throughput remain unverified;
 biometric flags stay off.
+An opt-in synthetic HTTP route check passed against R2 and Neon for
+acknowledged upload, admin-only readback and deletion. It used an injected
+synthetic session receipt, so visible browser behavior remains to be checked.
 The retry path also passed a synthetic R2/Neon test: an HTTP model failure
 left a delayed pending job, and a fresh worker instance completed it. Process
 supervision and resource use in a deployed container remain open.
