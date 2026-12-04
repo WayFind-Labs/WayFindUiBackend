@@ -96,5 +96,10 @@ in the same metadata transaction when embedding is enabled. The separate
 calls the isolated face service, and writes the encrypted vector. A no-face
 response is terminal; transient model/storage failures retry with bounded
 backoff. Source image deletion removes its job and vector. A synthetic Neon
-test verified job claim, completion and cleanup; real S3-to-model execution
-has not been run.
+test verified job claim, completion and cleanup. On 4 December 2026, an
+opt-in rehearsal used OpenCV's standard adult sample, real encrypted R2
+storage, the Neon job queue and the local isolated model HTTP service. The
+worker completed one job, saved an encrypted vector, and the test removed its
+object, metadata, vector and synthetic report. This demonstrates the technical
+pipeline, not child-age accuracy or operational throughput. Worker restart
+recovery and resource measurement remain open; flags stay disabled.
