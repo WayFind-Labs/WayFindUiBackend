@@ -10,6 +10,7 @@ from base64 import b64decode
 from dataclasses import dataclass
 from io import BytesIO
 from secrets import token_bytes
+from urllib.parse import urlsplit
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -88,11 +89,19 @@ class S3EncryptedImageStore:
         if not endpoint.startswith("https://"):
             raise PrivateMediaError("Private object storage requires HTTPS")
         import boto3
+        from botocore.config import Config
+
+        parsed = urlsplit(endpoint)
+        is_r2 = bool(parsed.hostname and parsed.hostname.endswith(".r2.cloudflarestorage.com"))
+        if is_r2 and parsed.path not in {"", "/"}:
+            raise PrivateMediaError("R2 endpoint must omit the bucket path; set MEDIA_S3_BUCKET separately")
 
         self._bucket = bucket
+        options = ({"region_name": "auto", "config": Config(s3={"addressing_style": "path"})}
+                   if is_r2 else {})
         self._client = boto3.client(
             "s3", endpoint_url=endpoint, aws_access_key_id=access_key,
-            aws_secret_access_key=secret_key,
+            aws_secret_access_key=secret_key, **options,
         )
 
     def put(self, object_key: str, image: EncryptedImage) -> None:

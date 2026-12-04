@@ -216,6 +216,12 @@ found reports by submitted time and reference. It projects only child details;
 reporter/guardian contacts and advance registrations never enter the response.
 Migration 007 indexes active found report pages. This is retrieval input only,
 not a match claim or public search result.
+Cloudflare R2 bucket `wayfind` is selected for private ciphertext objects.
+The adapter separates the account endpoint from bucket name, uses `auto`
+region/path-style addressing, and rejects an R2 endpoint with `/wayfind` in
+the URL. Ignored local `.env` has endpoint, bucket, and a generated AES key/key
+ID. R2 Access Key ID and Secret Access Key, live storage verification, and
+deployment secret setup remain open; upload flags are still off.
 The internal evaluation endpoint accepts at most 20 distinct active found
 references for one active missing report. `triage-v1` scores age, clothing,
 identifying features, location and time as separate support/conflict/unavailable

@@ -76,3 +76,23 @@ def test_s3_store_requires_private_configuration_and_writes_ciphertext(monkeypat
     store.delete("assets/one")
     assert calls[1] == {"Bucket": "private", "Key": "assets/one"}
     assert store.get("assets/one") == b"ciphertext"
+
+
+def test_cloudflare_r2_uses_account_endpoint_bucket_and_auto_region(monkeypatch):
+    options = {}
+    def fake_client(*_args, **kwargs):
+        options.update(kwargs)
+        return object()
+    monkeypatch.setattr("boto3.client", fake_client)
+    with pytest.raises(PrivateMediaError, match="omit the bucket path"):
+        S3EncryptedImageStore(
+            endpoint="https://account.r2.cloudflarestorage.com/wayfind",
+            bucket="wayfind", access_key="synthetic", secret_key="synthetic",
+        )
+    S3EncryptedImageStore(
+        endpoint="https://account.r2.cloudflarestorage.com",
+        bucket="wayfind", access_key="synthetic", secret_key="synthetic",
+    )
+    assert options["region_name"] == "auto"
+    assert options["config"].s3["addressing_style"] == "path"
+    assert options["endpoint_url"] == "https://account.r2.cloudflarestorage.com"

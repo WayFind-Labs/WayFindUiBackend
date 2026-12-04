@@ -5,6 +5,16 @@ does not yet offer image capture. `ENABLE_PRIVATE_MEDIA_UPLOADS` defaults to
 false. Do not enable it until a private S3-compatible bucket, credentials,
 32-byte base64 `MEDIA_ENCRYPTION_KEY`, and key ID are configured and tested.
 
+For the selected Cloudflare R2 bucket, set `MEDIA_S3_ENDPOINT` to the account
+endpoint without `/wayfind`, and set `MEDIA_S3_BUCKET=wayfind`. The R2 adapter
+uses region `auto` with path-style addressing. An R2 token needs Object Read &
+Write permission scoped to this bucket; put its Access Key ID and Secret Access
+Key in `MEDIA_S3_ACCESS_KEY` and `MEDIA_S3_SECRET_KEY`. A local encryption key
+and key ID have been generated in ignored backend `.env`; keep the same values
+in the deployment secret store and preserve old keys during rotation. Uploads
+remain disabled until real ciphertext upload, private readback, deletion,
+backup expiry, and lack of public bucket access are verified.
+
 ## Scope and acknowledgement
 
 - A finder can add a face or finger image only after confirming a found-child
