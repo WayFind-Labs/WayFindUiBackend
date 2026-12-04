@@ -130,6 +130,8 @@ An opt-in adult-sample rehearsal also completed R2 ciphertext → Neon queued
 worker → local private face model → encrypted vector, with cleanup. Child
 quality, deployed process supervision, memory and throughput remain unverified;
 biometric flags stay off.
+When image services are enabled, readiness rejects missing or malformed keys
+needed by active image assets, preventing accidental early old-key retirement.
 An opt-in synthetic HTTP route check passed against R2 and Neon for
 acknowledged upload, admin-only readback and deletion. It used an injected
 synthetic session receipt, so visible browser behavior remains to be checked.

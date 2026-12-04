@@ -71,6 +71,10 @@ removed the object and report. A real browser/session journey remains open.
   remain in `MEDIA_DECRYPTION_KEYS` as a JSON map. New uploads use the new key;
   old assets remain readable only while their old key is retained. Removing an
   old key requires re-encrypting or deleting every asset that names it.
+When private image or embedding services are enabled, gateway readiness now
+checks every active asset's key ID against the current key and old-key ring;
+missing or malformed keys make readiness fail. This catches accidental early
+key retirement, but does not re-encrypt assets or prove provider backup expiry.
 - The intended policy is to delete case images when a found or missing case
   closes or a registration is withdrawn. Backup expiry, key rotation and live
   object-store verification are **not implemented**. Keep uploads disabled in

@@ -229,6 +229,10 @@ encrypted R2 storage, Neon queue/vector tables, and the local isolated face
 model HTTP service. It cleaned up synthetic media/report data. This does not
 validate child matching, deployment resources, or process supervision;
 biometric and upload flags remain off.
+With image/embedding flags enabled, readiness queries active image key IDs and
+requires a valid current or old-ring key for each. This detects missing key
+material before serving traffic but does not perform re-encryption or prove
+provider backup expiry.
 The gated HTTP media routes passed an opt-in synthetic R2/Neon rehearsal:
 acknowledgement required, admin-only no-store readback, and deletion. It used
 an injected test session receipt; the real browser/session path is still open.

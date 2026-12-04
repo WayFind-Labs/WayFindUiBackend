@@ -1,4 +1,5 @@
 import pytest
+from base64 import b64encode
 from unittest.mock import AsyncMock, MagicMock
 from httpx import ASGITransport, AsyncClient
 
@@ -63,3 +64,37 @@ async def test_gateway_readiness_requires_authenticated_agent_readiness(monkeypa
     database.fetchval.return_value = 2
     missing_migration = await readiness()
     assert missing_migration.status_code == 503
+
+
+@pytest.mark.asyncio
+async def test_media_readiness_rejects_retiring_key_while_active_assets_need_it(monkeypatch):
+    valid_key = b64encode(bytes(range(32))).decode()
+    settings = Settings(
+        _env_file=None, secret_key="synthetic-jwt", shelter_backend_api_key="synthetic-internal",
+        agent_service_url="http://agent.internal", database_url="postgresql://synthetic.invalid/db",
+        redis_url="redis://synthetic.invalid:6379/0", enable_private_media_uploads=True,
+        media_encryption_key=valid_key, media_encryption_key_id="current",
+        media_s3_endpoint="https://example.invalid", media_s3_bucket="private",
+        media_s3_access_key="synthetic", media_s3_secret_key="synthetic",
+    )
+    app = create_app(settings)
+    readiness = next(route.endpoint for route in app.routes if getattr(route, "path", None) == "/ready")
+    async def fetchval(query, **_kwargs):
+        return 3 if "found_child_reports" in query else True
+    database = MagicMock(fetchval=AsyncMock(side_effect=fetchval),
+                         fetch=AsyncMock(return_value=[{"key_id": "old"}]), close=AsyncMock())
+    monkeypatch.setattr("asyncpg.connect", AsyncMock(return_value=database))
+    redis = MagicMock(ping=AsyncMock(return_value=True), aclose=AsyncMock())
+    monkeypatch.setattr("redis.asyncio.Redis.from_url", lambda *args, **kwargs: redis)
+    agent_response = MagicMock(raise_for_status=MagicMock())
+    http_client = MagicMock()
+    http_client.__aenter__ = AsyncMock(return_value=http_client)
+    http_client.__aexit__ = AsyncMock(return_value=None)
+    http_client.get = AsyncMock(return_value=agent_response)
+    monkeypatch.setattr("httpx.AsyncClient", lambda **kwargs: http_client)
+
+    assert (await readiness()).status_code == 503
+    settings.media_decryption_keys = {"old": "invalid"}
+    assert (await readiness()).status_code == 503
+    settings.media_decryption_keys = {"old": valid_key}
+    assert (await readiness()).status_code == 200

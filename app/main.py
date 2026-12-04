@@ -204,6 +204,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     "SELECT to_regclass('public.private_face_embedding_jobs') IS NOT NULL", timeout=3,
                 ):
                     raise RuntimeError("Face embedding jobs migration is missing")
+                if settings.enable_private_media_uploads or settings.enable_biometric_embeddings:
+                    from services.private_media import decode_key
+
+                    available_keys = {
+                        **settings.media_decryption_keys,
+                        settings.media_encryption_key_id: settings.media_encryption_key,
+                    }
+                    decode_key(settings.media_encryption_key)
+                    active_key_rows = await connection.fetch(
+                        "SELECT DISTINCT key_id FROM private_media_assets WHERE deleted_at IS NULL",
+                        timeout=3,
+                    )
+                    for row in active_key_rows:
+                        key = available_keys.get(row["key_id"])
+                        if not key:
+                            raise RuntimeError("An active image encryption key is unavailable")
+                        decode_key(key)
                 if settings.enable_candidate_retrieval and not await connection.fetchval(
                     "SELECT to_regclass('public.private_match_evaluations') IS NOT NULL", timeout=3,
                 ):
