@@ -12,8 +12,14 @@ Write permission scoped to this bucket; put its Access Key ID and Secret Access
 Key in `MEDIA_S3_ACCESS_KEY` and `MEDIA_S3_SECRET_KEY`. A local encryption key
 and key ID have been generated in ignored backend `.env`; keep the same values
 in the deployment secret store and preserve old keys during rotation. Uploads
-remain disabled until real ciphertext upload, private readback, deletion,
-backup expiry, and lack of public bucket access are verified.
+remain disabled until provider backup expiry, deployment setup, and the full
+browser-to-gateway upload path are verified.
+
+On 4 December 2026, a synthetic 80×80 image passed R2 encrypted upload,
+private ciphertext readback, AES-GCM decryption, and deletion. The former
+`r2.dev` URL denied the known test object with HTTP 401 while it existed.
+No child image was used. The bucket owner reported public URL and custom
+domain access disabled. The upload flag remains off.
 
 ## Scope and acknowledgement
 

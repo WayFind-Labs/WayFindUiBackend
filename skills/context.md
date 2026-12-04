@@ -220,8 +220,10 @@ Cloudflare R2 bucket `wayfind` is selected for private ciphertext objects.
 The adapter separates the account endpoint from bucket name, uses `auto`
 region/path-style addressing, and rejects an R2 endpoint with `/wayfind` in
 the URL. Ignored local `.env` has endpoint, bucket, and a generated AES key/key
-ID. R2 Access Key ID and Secret Access Key, live storage verification, and
-deployment secret setup remain open; upload flags are still off.
+ID plus R2 Access Key ID and Secret Access Key. A synthetic live ciphertext
+upload/readback/decryption/deletion passed; the former `r2.dev` URL denied
+the known object with HTTP 401. Deployment secret setup, provider backup
+expiry, and browser upload verification remain open; upload flags are off.
 The internal evaluation endpoint accepts at most 20 distinct active found
 references for one active missing report. `triage-v1` scores age, clothing,
 identifying features, location and time as separate support/conflict/unavailable

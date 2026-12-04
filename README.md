@@ -122,8 +122,10 @@ The proposed one-month recent-case search store is deferred with matching.
 The selected private object store is Cloudflare R2 bucket `wayfind`. Configure
 its account endpoint without a bucket path plus `MEDIA_S3_BUCKET=wayfind`;
 the adapter uses R2 region `auto` and path-style requests. Local ignored `.env`
-has the endpoint, bucket, and generated encryption key; R2 access credentials
-are still missing and uploads stay disabled. See `docs/PRIVATE_MEDIA_DESIGN.md`.
+has the endpoint, bucket, generated encryption key, and R2 credentials. A
+synthetic encrypted upload/readback/deletion passed; the former public URL
+denied the known object. Uploads stay disabled pending provider backup expiry,
+deployment secrets, and full browser flow checks. See `docs/PRIVATE_MEDIA_DESIGN.md`.
 Private candidate retrieval now reads active missing and found reports from
 PostgreSQL through `GET /api/internal/matching/missing/{reference}/found-candidates`.
 It requires `X-Internal-Key` and `ENABLE_CANDIDATE_RETRIEVAL=true`; the default
