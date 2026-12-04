@@ -227,8 +227,11 @@ expiry, and browser upload verification remain open; upload flags are off.
 An opt-in end-to-end worker rehearsal passed with OpenCV's adult sample, real
 encrypted R2 storage, Neon queue/vector tables, and the local isolated face
 model HTTP service. It cleaned up synthetic media/report data. This does not
-validate child matching, deployment resources, or worker restart recovery;
+validate child matching, deployment resources, or process supervision;
 biometric and upload flags remain off.
+An opt-in synthetic R2/Neon retry test confirmed a failed model call leaves
+a delayed pending job that a fresh worker instance can finish. It did not
+measure deployed memory, throughput or process supervision.
 The internal evaluation endpoint accepts at most 20 distinct active found
 references for one active missing report. `triage-v1` scores age, clothing,
 identifying features, location and time as separate support/conflict/unavailable

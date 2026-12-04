@@ -102,4 +102,9 @@ storage, the Neon job queue and the local isolated model HTTP service. The
 worker completed one job, saved an encrypted vector, and the test removed its
 object, metadata, vector and synthetic report. This demonstrates the technical
 pipeline, not child-age accuracy or operational throughput. Worker restart
-recovery and resource measurement remain open; flags stay disabled.
+supervision and resource measurement remain open; flags stay disabled.
+An additional synthetic R2/Neon rehearsal forced one model HTTP failure,
+verified the durable pending job and delay, then used a new worker instance
+to complete it. The test advanced only its own retry timer and removed all
+synthetic data. This checks application-level retry persistence, not process
+supervision or performance under load.

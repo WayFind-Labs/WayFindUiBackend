@@ -128,8 +128,11 @@ denied the known object. Uploads stay disabled pending provider backup expiry,
 deployment secrets, and full browser flow checks. See `docs/PRIVATE_MEDIA_DESIGN.md`.
 An opt-in adult-sample rehearsal also completed R2 ciphertext → Neon queued
 worker → local private face model → encrypted vector, with cleanup. Child
-quality, worker restart recovery, memory and throughput remain unverified;
+quality, deployed process supervision, memory and throughput remain unverified;
 biometric flags stay off.
+The retry path also passed a synthetic R2/Neon test: an HTTP model failure
+left a delayed pending job, and a fresh worker instance completed it. Process
+supervision and resource use in a deployed container remain open.
 Private candidate retrieval now reads active missing and found reports from
 PostgreSQL through `GET /api/internal/matching/missing/{reference}/found-candidates`.
 It requires `X-Internal-Key` and `ENABLE_CANDIDATE_RETRIEVAL=true`; the default
