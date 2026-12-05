@@ -1,7 +1,7 @@
 # Private child image foundation
 
-Updated 3 December 2026. This is an opt-in backend foundation; the public UI
-does not yet offer image capture. `ENABLE_PRIVATE_MEDIA_UPLOADS` defaults to
+Updated 5 December 2026. This is an opt-in backend foundation; the public UI
+offers three optional photo slots behind its separate build flag. `ENABLE_PRIVATE_MEDIA_UPLOADS` defaults to
 false. Do not enable it until a private S3-compatible bucket, credentials,
 32-byte base64 `MEDIA_ENCRYPTION_KEY`, and key ID are configured and tested.
 
@@ -11,8 +11,8 @@ uses region `auto` with path-style addressing. An R2 token needs Object Read &
 Write permission scoped to this bucket; put its Access Key ID and Secret Access
 Key in `MEDIA_S3_ACCESS_KEY` and `MEDIA_S3_SECRET_KEY`. A local encryption key
 and key ID have been generated in ignored backend `.env`; keep the same values
-in the deployment secret store and preserve old keys during rotation. Uploads
-remain disabled until provider backup expiry, deployment setup, and the full
+in the deployment secret store and preserve old keys during rotation. The
+public deployment remains disabled until its runtime secrets and the visible
 browser-to-gateway upload path are verified.
 
 On 4 December 2026, a synthetic 80×80 image passed R2 encrypted upload,
@@ -25,16 +25,20 @@ passed with a synthetic image against real R2 and Neon. The route required
 privacy acknowledgement; private readback required the admin key and set
 `Cache-Control: no-store`. The test used a synthetic session receipt and
 removed the object and report. A real browser/session journey remains open.
+On 5 December, migration 011 added one face, one left-hand, and one right-hand
+slot per active case. An opt-in synthetic HTTP test uploaded all three to R2,
+read their encrypted objects through the admin route, rejected a duplicate,
+and deleted them. The new session-bound GET returns only filled slot names.
 
 ## Scope and acknowledgement
 
-- A finder can add a face or finger image only after confirming a found-child
+- A finder can add a face, left-hand, or right-hand image only after confirming a found-child
   report. A parent or guardian can add one only after confirming a missing-child
   report or advance registration. The gateway checks the current session's
   server-owned receipt and that the durable case is still active. A reference
   typed by the browser does not authorize an upload.
 - The upload request sends raw image bytes with an image MIME type, an
-  `image_kind` query value and `X-Privacy-Acknowledged: true`. It requires an explicit acknowledgement. Future UI copy must
+  `image_kind` and exact `case_reference` query value, plus `X-Privacy-Acknowledged: true`. It requires an explicit acknowledgement. Public UI copy must
   say the image will be stored privately in encrypted form and may be reviewed
   for child-safety case work. It must not imply guardianship was verified or
   that a finger photo is a usable fingerprint scan. No matching is active.

@@ -1,9 +1,14 @@
 # Shelter Backend — Architecture & Context Reference
 
-## Private child image foundation (3 December 2026)
+## Private child image foundation (5 December 2026)
 
 `003_private_media.sql` stores private image metadata separately from reports;
 `004_report_only_closures.sql` keeps non-identifying closure references.
+Migration 011 adds distinct face, left-hand, and right-hand slots, with one
+active image per slot per case. The session-bound upload and filled-slot GET
+require the exact server-owned receipt reference. No image bytes are returned
+by the slot GET. The local synthetic three-image R2/Neon HTTP route rehearsal
+passed; no child image was used.
 `ENABLE_PRIVATE_MEDIA_UPLOADS` defaults false. The optional public upload route
 requires the current session's committed report snapshot, live case, explicit
 privacy acknowledgement, type/byte validation, metadata removal and AES-GCM

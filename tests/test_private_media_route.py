@@ -10,7 +10,10 @@ from PIL import Image
 
 from app.config import Settings
 from app.main import create_app
-from app.routes.private_media import delete_private_image, read_private_image, upload_private_image
+from app.routes.private_media import (
+    delete_private_image, list_private_image_slots, read_private_image,
+    upload_private_image,
+)
 from services.private_media import encrypt_image
 
 
@@ -40,6 +43,7 @@ def request_state(*, snapshot=None, exists=True, configured=True):
         private_media_repository=SimpleNamespace(
             case_accepts_media=AsyncMock(return_value=True), record=AsyncMock(),
             get_active=AsyncMock(return_value=None), mark_deleted=AsyncMock(),
+            list_active_kinds_for_case=AsyncMock(return_value=[]),
         ),
     )
     return SimpleNamespace(
@@ -80,7 +84,7 @@ async def test_private_upload_requires_session_receipt_and_acknowledgement(monke
 
     monkeypatch.setattr("app.routes.private_media.S3EncryptedImageStore", FakeStore)
     receipt = await upload_private_image(
-        "session", request, image_kind="face", acknowledged=True,
+        "session", request, image_kind="face", case_reference="WF-MISSING-TEST", acknowledged=True,
         current_session="session",
     )
     assert receipt.status == "stored_encrypted"
@@ -91,7 +95,7 @@ async def test_private_upload_requires_session_receipt_and_acknowledgement(monke
 
     with pytest.raises(HTTPException) as unacknowledged:
         await upload_private_image(
-            "session", request, image_kind="finger", acknowledged=False,
+            "session", request, image_kind="left_hand", case_reference="WF-MISSING-TEST", acknowledged=False,
             current_session="session",
         )
     assert unacknowledged.value.status_code == 422
@@ -100,11 +104,45 @@ async def test_private_upload_requires_session_receipt_and_acknowledgement(monke
     state.agent_client.get_snapshot.return_value = []
     with pytest.raises(HTTPException) as no_report:
         await upload_private_image(
-            "session", request, image_kind="face", acknowledged=True,
+            "session", request, image_kind="face", case_reference="WF-MISSING-TEST", acknowledged=True,
             current_session="session",
         )
     assert no_report.value.status_code == 409
     assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_private_image_slots_resume_and_reject_duplicate(monkeypatch):
+    request, state = request_state(snapshot=[SimpleNamespace(
+        type="submission_complete", record_id="WF-FOUND-TEST",
+        schema_version="FoundChildIntakeV1",
+    )])
+    state.private_media_repository.list_active_kinds_for_case.return_value = ["face", "left_hand"]
+    response = SimpleNamespace(headers={})
+    slots = await list_private_image_slots("session", request, response, "WF-FOUND-TEST", current_session="session")
+    assert slots.stored == ["face", "left_hand"]
+    assert response.headers["Cache-Control"] == "no-store"
+
+    class FakeStore:
+        def __init__(self, **_kwargs):
+            pass
+        def put(self, *_args):
+            raise AssertionError("duplicate slot reached storage")
+
+    monkeypatch.setattr("app.routes.private_media.S3EncryptedImageStore", FakeStore)
+    with pytest.raises(HTTPException) as duplicate:
+        await upload_private_image(
+            "session", request, image_kind="left_hand", case_reference="WF-FOUND-TEST", acknowledged=True,
+            current_session="session",
+        )
+    assert duplicate.value.status_code == 409
+    state.private_media_repository.record.assert_not_awaited()
+    with pytest.raises(HTTPException) as wrong_case:
+        await upload_private_image(
+            "session", request, image_kind="right_hand", case_reference="WF-OTHER",
+            acknowledged=True, current_session="session",
+        )
+    assert wrong_case.value.status_code == 409
 
 
 @pytest.mark.asyncio
@@ -127,7 +165,7 @@ async def test_private_upload_rejects_unconfigured_storage_and_rolls_back_metada
     state.private_media_repository.record.side_effect = RuntimeError("database unavailable")
     with pytest.raises(HTTPException) as failed:
         await upload_private_image(
-            "session", request, image_kind="finger", acknowledged=True,
+            "session", request, image_kind="right_hand", case_reference="WF-FOUND-TEST", acknowledged=True,
             current_session="session",
         )
     assert failed.value.status_code == 503
@@ -136,7 +174,7 @@ async def test_private_upload_rejects_unconfigured_storage_and_rolls_back_metada
     request, _ = request_state(configured=False)
     with pytest.raises(HTTPException) as unavailable:
         await upload_private_image(
-            "session", request, image_kind="face", acknowledged=True,
+            "session", request, image_kind="face", case_reference="WF-FOUND-TEST", acknowledged=True,
             current_session="session",
         )
     assert unavailable.value.status_code == 503

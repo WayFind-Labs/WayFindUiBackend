@@ -7,6 +7,7 @@ from uuid import uuid4
 import hmac
 
 import anyio
+import asyncpg
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -26,6 +27,10 @@ class PrivateImageReceipt(BaseModel):
     status: Literal["stored_encrypted"] = "stored_encrypted"
 
 
+class PrivateImageSlots(BaseModel):
+    stored: list[Literal["face", "left_hand", "right_hand"]]
+
+
 SCHEMA_TO_KIND = {
     "FoundChildIntakeV1": "found",
     "MissingChildReportV1": "missing",
@@ -33,11 +38,39 @@ SCHEMA_TO_KIND = {
 }
 
 
+async def _current_case(request: Request, session_id: str, case_reference: str) -> tuple[str, str]:
+    if not await request.app.state.session_store.exists(session_id):
+        raise HTTPException(status_code=410, detail="This conversation has expired")
+    try:
+        snapshot = await request.app.state.agent_client.get_snapshot(session_id)
+    except AgentClientError as exc:
+        raise HTTPException(status_code=502, detail="Report verification is unavailable") from exc
+    committed = next((item for item in snapshot if item.type == "submission_complete"
+                      and item.record_id == case_reference and item.schema_version in SCHEMA_TO_KIND), None)
+    if committed is None:
+        raise HTTPException(status_code=409, detail="Confirm a report before adding a private image")
+    return SCHEMA_TO_KIND[committed.schema_version], committed.record_id
+
+
+@router.get("/sessions/{session_id}/private/images", response_model=PrivateImageSlots)
+async def list_private_image_slots(
+    session_id: str, request: Request, response: Response, case_reference: str,
+    current_session: str = Depends(get_current_session),
+) -> PrivateImageSlots:
+    if session_id != current_session:
+        raise HTTPException(status_code=403, detail="Session does not match the access token")
+    case_kind, reference = await _current_case(request, session_id, case_reference)
+    stored = await request.app.state.private_media_repository.list_active_kinds_for_case(case_kind, reference)
+    response.headers["Cache-Control"] = "no-store"
+    return PrivateImageSlots(stored=stored)
+
+
 @router.post("/sessions/{session_id}/private/images", response_model=PrivateImageReceipt)
 async def upload_private_image(
     session_id: str,
     request: Request,
-    image_kind: Literal["face", "finger"],
+    image_kind: Literal["face", "left_hand", "right_hand"],
+    case_reference: str,
     acknowledged: bool = Header(False, alias="X-Privacy-Acknowledged"),
     current_session: str = Depends(get_current_session),
 ) -> PrivateImageReceipt:
@@ -54,21 +87,12 @@ async def upload_private_image(
         decode_key(settings.media_encryption_key)
     except PrivateMediaError as exc:
         raise HTTPException(status_code=503, detail="Private image storage is unavailable") from exc
-    if not await request.app.state.session_store.exists(session_id):
-        raise HTTPException(status_code=410, detail="This conversation has expired")
     await request.app.state.rate_limiter.check_image(session_id)
-    try:
-        snapshot = await request.app.state.agent_client.get_snapshot(session_id)
-    except AgentClientError as exc:
-        raise HTTPException(status_code=502, detail="Report verification is unavailable") from exc
-    committed = next((item for item in snapshot if item.type == "submission_complete"
-                      and item.record_id and item.schema_version in SCHEMA_TO_KIND), None)
-    if committed is None:
-        raise HTTPException(status_code=409, detail="Confirm a report before adding a private image")
-    case_kind = SCHEMA_TO_KIND[committed.schema_version]
-    reference = committed.record_id
+    case_kind, reference = await _current_case(request, session_id, case_reference)
     if not await request.app.state.private_media_repository.case_accepts_media(case_kind, reference):
         raise HTTPException(status_code=409, detail="This report cannot accept images")
+    if image_kind in await request.app.state.private_media_repository.list_active_kinds_for_case(case_kind, reference):
+        raise HTTPException(status_code=409, detail="This image slot has already been filled")
     if request.headers.get("content-type", "") not in settings.allowed_image_types:
         raise HTTPException(status_code=422, detail="Unsupported image type")
     raw = await request.body()
@@ -95,9 +119,13 @@ async def upload_private_image(
                 nonce=encrypted.nonce, width=encrypted.width, height=encrypted.height,
                 schedule_embedding=settings.enable_biometric_embeddings,
             )
-        except Exception:
+        except Exception as exc:
             await anyio.to_thread.run_sync(store.delete, object_key)
+            if isinstance(exc, asyncpg.UniqueViolationError):
+                raise HTTPException(status_code=409, detail="This image slot has already been filled") from exc
             raise
+    except HTTPException:
+        raise
     except Exception as exc:
         raise HTTPException(status_code=503, detail="Could not store the private image") from exc
     return PrivateImageReceipt(asset_id=asset_id)

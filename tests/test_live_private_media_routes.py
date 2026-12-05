@@ -31,7 +31,7 @@ async def test_live_private_media_upload_readback_and_delete_routes():
     reports = ReportIntakeRepository(settings.database_url)
     app = create_app(settings)
     reference = None
-    asset_id = None
+    asset_ids = []
     try:
         receipt = await reports.submit_missing(MissingChildReportV1(
             submission_id=f"synthetic-http-image-{uuid4()}",
@@ -54,28 +54,42 @@ async def test_live_private_media_upload_readback_and_delete_routes():
         source = BytesIO()
         Image.new("RGB", (80, 80), color="blue").save(source, format="PNG")
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-            path = f"/api/sessions/{session_id}/private/images?image_kind=face"
-            assert (await client.post(path, content=source.getvalue(),
+            base_path = f"/api/sessions/{session_id}/private/images?case_reference={reference}"
+            face_path = f"{base_path}&image_kind=face"
+            assert (await client.post(f"{base_path}&image_kind=finger", content=source.getvalue(), headers={
+                "Content-Type": "image/png", "X-Privacy-Acknowledged": "true",
+            })).status_code == 422
+            assert (await client.post(face_path, content=source.getvalue(),
                                       headers={"Content-Type": "image/png"})).status_code == 422
-            uploaded = await client.post(
-                path, content=source.getvalue(),
-                headers={"Content-Type": "image/png", "X-Privacy-Acknowledged": "true"},
-            )
-            assert uploaded.status_code == 200
-            assert uploaded.json()["status"] == "stored_encrypted"
-            asset_id = uploaded.json()["asset_id"]
-            admin_path = f"/api/admin/private-media/{asset_id}"
-            assert (await client.get(admin_path)).status_code == 403
-            image = await client.get(admin_path, headers={"X-Admin-Key": "synthetic-admin-key"})
-            assert image.status_code == 200
-            assert image.headers["cache-control"] == "no-store"
-            with Image.open(BytesIO(image.content)) as restored:
-                assert restored.size == (80, 80)
-            deleted = await client.delete(admin_path, headers={"X-Admin-Key": "synthetic-admin-key"})
-            assert deleted.status_code == 200
-            assert (await client.get(admin_path, headers={"X-Admin-Key": "synthetic-admin-key"})).status_code == 404
+            for kind in ("face", "left_hand", "right_hand"):
+                uploaded = await client.post(
+                    f"{base_path}&image_kind={kind}", content=source.getvalue(),
+                    headers={"Content-Type": "image/png", "X-Privacy-Acknowledged": "true"},
+                )
+                assert uploaded.status_code == 200
+                assert uploaded.json()["status"] == "stored_encrypted"
+                asset_ids.append(uploaded.json()["asset_id"])
+            slots = await client.get(base_path)
+            assert slots.status_code == 200
+            assert slots.headers["cache-control"] == "no-store"
+            assert set(slots.json()["stored"]) == {"face", "left_hand", "right_hand"}
+            assert (await client.post(face_path, content=source.getvalue(), headers={
+                "Content-Type": "image/png", "X-Privacy-Acknowledged": "true",
+            })).status_code == 409
+            for asset_id in asset_ids:
+                admin_path = f"/api/admin/private-media/{asset_id}"
+                assert (await client.get(admin_path)).status_code == 403
+                image = await client.get(admin_path, headers={"X-Admin-Key": "synthetic-admin-key"})
+                assert image.status_code == 200
+                assert image.headers["cache-control"] == "no-store"
+                with Image.open(BytesIO(image.content)) as restored:
+                    assert restored.size == (80, 80)
+                deleted = await client.delete(admin_path, headers={"X-Admin-Key": "synthetic-admin-key"})
+                assert deleted.status_code == 200
+                assert (await client.get(admin_path, headers={"X-Admin-Key": "synthetic-admin-key"})).status_code == 404
+            assert (await client.get(base_path)).json()["stored"] == []
     finally:
-        if asset_id:
+        for asset_id in asset_ids:
             asset = await app.state.private_media_repository.get_active(asset_id)
             if asset:
                 store = S3EncryptedImageStore(

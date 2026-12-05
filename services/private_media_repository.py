@@ -84,6 +84,17 @@ class PrivateMediaRepository:
             )
         return [dict(row) for row in rows]
 
+    async def list_active_kinds_for_case(self, case_kind: str, case_reference: str) -> list[str]:
+        pool = await self._db()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT image_kind FROM private_media_assets
+                   WHERE case_kind=$1 AND case_reference=$2 AND deleted_at IS NULL
+                     AND image_kind IN ('face', 'left_hand', 'right_hand')""",
+                case_kind, case_reference,
+            )
+        return [row["image_kind"] for row in rows]
+
     async def get_active(self, asset_id: str) -> dict | None:
         pool = await self._db()
         async with pool.acquire() as conn:

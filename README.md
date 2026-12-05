@@ -1,17 +1,20 @@
 # WayFind UI Backend
 
-## Private media foundation (disabled)
+## Private three-photo upload (opt-in)
 
-`ENABLE_PRIVATE_MEDIA_UPLOADS=false` keeps the new report-bound face/finger
-image route unavailable. When explicitly enabled with a private S3-compatible
+`ENABLE_PRIVATE_MEDIA_UPLOADS=false` keeps the report-bound face, left-hand,
+and right-hand image route unavailable. When explicitly enabled with a private S3-compatible
 bucket and encryption key, it strips image metadata, encrypts bytes before
 object storage, and stores only private metadata in Neon. Admin-key readback
 decrypts in memory with caching disabled. Found/missing closure and registration
 withdrawal purge linked images before removing child details, and wait if
 object cleanup fails. See
 [`docs/PRIVATE_MEDIA_DESIGN.md`](docs/PRIVATE_MEDIA_DESIGN.md) for the required
-acknowledgement, access and deletion boundaries. There is no public UI or
-biometric matching yet; the old deferred image stub remains separate.
+acknowledgement, access and deletion boundaries. Migration 011 permits three
+distinct slots and enforces one active image per slot. The session-bound GET
+route returns only filled slots so the receipt can resume after refresh. The
+upload request must include the exact committed case reference. The matching
+and embedding flags remain separate and off for this image-only flow.
 An active key ID and optional JSON `MEDIA_DECRYPTION_KEYS` ring allow new
 uploads to use a rotated key while old assets remain readable.
 `ENABLE_BIOMETRIC_EMBEDDINGS=false` separately gates encrypted face-vector
